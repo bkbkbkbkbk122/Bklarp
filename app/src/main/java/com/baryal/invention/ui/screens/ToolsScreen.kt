@@ -34,6 +34,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Handyman
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -98,7 +107,24 @@ import com.baryal.invention.ui.theme.IOS
 import com.baryal.invention.ui.theme.LocalGlass
 import kotlinx.coroutines.launch
 
-enum class ToolPage { HUB, SHIZUKU, TEXT, KEYBOARD, APPEARANCE }
+enum class ToolPage {
+    HUB, SHIZUKU, TEXT, KEYBOARD, APPEARANCE,
+    TOOLBOX, APPS, TERMINAL,
+    DEVICE_INFO, PRIVACY, CLEANER, HW_TEST, NET_TEST, UTILITIES,
+}
+
+/** Standard tool page: back button, big title, scrolling content. */
+@Composable
+fun ToolScaffold(title: String, subtitle: String?, onBack: () -> Unit, backLabel: String = "Tools", content: LazyListScope.() -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = ScreenPadding,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item { BackHeader(title, subtitle, onBack, backLabel) }
+        content()
+    }
+}
 
 @Composable
 fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
@@ -115,25 +141,36 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
         label = "toolpage",
     ) { p ->
         val back = { onPage(ToolPage.HUB) }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().statusBarsPadding(),
-            contentPadding = ScreenPadding,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            when (p) {
-                ToolPage.HUB -> hub(onPage)
-                ToolPage.SHIZUKU -> shizukuPage(back)
-                ToolPage.TEXT -> textPage(back)
-                ToolPage.KEYBOARD -> keyboardPage(back)
-                ToolPage.APPEARANCE -> appearancePage(back)
+        val toToolbox = { onPage(ToolPage.TOOLBOX) }
+        when (p) {
+            ToolPage.TOOLBOX -> ShizukuToolboxScreen(back, onPage)
+            ToolPage.APPS -> AppManagerScreen(toToolbox)
+            ToolPage.TERMINAL -> TerminalScreen(toToolbox)
+            ToolPage.DEVICE_INFO -> DeviceInfoScreen(back)
+            ToolPage.PRIVACY -> PrivacyScreen(back)
+            ToolPage.CLEANER -> CleanerScreen(back)
+            ToolPage.HW_TEST -> HardwareTestScreen(back)
+            ToolPage.NET_TEST -> NetworkTestScreen(back)
+            ToolPage.UTILITIES -> UtilitiesScreen(back)
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                contentPadding = ScreenPadding,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                when (p) {
+                    ToolPage.SHIZUKU -> shizukuPage(back)
+                    ToolPage.TEXT -> textPage(back)
+                    ToolPage.KEYBOARD -> keyboardPage(back)
+                    ToolPage.APPEARANCE -> appearancePage(back)
+                    else -> hub(onPage)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BackHeader(title: String, subtitle: String?, onBack: () -> Unit) {
-    val g = LocalGlass.current
+fun BackHeader(title: String, subtitle: String?, onBack: () -> Unit, backLabel: String = "Tools") {
     Column {
         Row(
             Modifier
@@ -144,7 +181,7 @@ private fun BackHeader(title: String, subtitle: String?, onBack: () -> Unit) {
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = IOS.Blue)
             Spacer(Modifier.width(4.dp))
-            Text("Tools", color = IOS.Blue, fontSize = 17.sp)
+            Text(backLabel, color = IOS.Blue, fontSize = 17.sp)
         }
         Spacer(Modifier.height(6.dp))
         LargeTitle(title, subtitle)
@@ -152,7 +189,7 @@ private fun BackHeader(title: String, subtitle: String?, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Arrow() {
+fun Arrow() {
     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = LocalGlass.current.subtext)
 }
 
@@ -164,6 +201,29 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
             SettingRow(Icons.Rounded.Keyboard, IOS.Blue, "iPhone Keyboard", "iOS-style keyboard for your whole phone", onClick = { onPage(ToolPage.KEYBOARD) }) { Arrow() }
             SettingRow(Icons.Rounded.TextFields, IOS.Purple, "Text & Font Changer", "Fancy fonts, system text size", onClick = { onPage(ToolPage.TEXT) }) { Arrow() }
             SettingRow(Icons.Rounded.Palette, IOS.Pink, "Appearance", "Dark / light mode and app font", onClick = { onPage(ToolPage.APPEARANCE) }) { Arrow() }
+        }
+    }
+    item {
+        val state by Shell.state.collectAsState()
+        SectionLabel("Shizuku power tools")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.Build, IOS.Orange, "Shizuku Toolbox", "Ad blocker, toggles, reboot menu, density, APK installer", onClick = { onPage(ToolPage.TOOLBOX) }) { Arrow() }
+            SettingRow(Icons.Rounded.Apps, IOS.Blue, "App Manager", "Freeze, debloat, force stop, block background", onClick = { onPage(ToolPage.APPS) }) { Arrow() }
+            SettingRow(Icons.Rounded.Terminal, IOS.Green, "Terminal", "Run any ADB shell command", onClick = { onPage(ToolPage.TERMINAL) }) { Arrow() }
+            if (state != Shell.State.READY) {
+                Text("These need Shizuku. Set it up below.", color = LocalGlass.current.subtext, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
+            }
+        }
+    }
+    item {
+        SectionLabel("Device tools")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.PhoneAndroid, IOS.Indigo, "Device Info", "Specs, battery health, storage", onClick = { onPage(ToolPage.DEVICE_INFO) }) { Arrow() }
+            SettingRow(Icons.Rounded.PrivacyTip, IOS.Red, "Privacy Check", "Which apps can use your camera, mic, location", onClick = { onPage(ToolPage.PRIVACY) }) { Arrow() }
+            SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Storage Cleaner", "Junk, big files, old APKs", onClick = { onPage(ToolPage.CLEANER) }) { Arrow() }
+            SettingRow(Icons.Rounded.NetworkCheck, IOS.Teal, "Network & Speed Test", "Ping, download, upload", onClick = { onPage(ToolPage.NET_TEST) }) { Arrow() }
+            SettingRow(Icons.Rounded.Sensors, IOS.Pink, "Hardware Test", "Screen, touch, vibration, flashlight, sensors", onClick = { onPage(ToolPage.HW_TEST) }) { Arrow() }
+            SettingRow(Icons.Rounded.Handyman, IOS.Purple, "Utilities", "Passwords, file virus check, Quick Settings tiles", onClick = { onPage(ToolPage.UTILITIES) }) { Arrow() }
         }
     }
     item {

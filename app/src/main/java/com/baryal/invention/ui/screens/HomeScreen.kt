@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.GppMaybe
@@ -175,6 +176,7 @@ fun HomeScreen(onTab: (Int) -> Unit, onTool: (ToolPage) -> Unit) {
                         } else FpsOverlayService.stop(ctx)
                     })
                 }
+                QuickRow(Icons.Rounded.Build, IOS.Orange, "Shizuku Toolbox", "Ad blocker, app freezer, terminal & more") { onTool(ToolPage.TOOLBOX) }
                 QuickRow(Icons.Rounded.Keyboard, IOS.Blue, "iPhone keyboard", "Make your keyboard look like iOS") { onTool(ToolPage.KEYBOARD) }
                 QuickRow(Icons.Rounded.TextFields, IOS.Purple, "Text & font changer", "Fancy fonts that paste anywhere") { onTool(ToolPage.TEXT) }
                 QuickRow(Icons.Rounded.Code, IOS.Green, "Code editor", "Write and run code") { onTab(Tabs.CODE) }
