@@ -1,0 +1,3 @@
+# Baryals Invention blocked app package names
+# One Android package name per line (example: com.bad.app). Lines starting with # are ignored.
+# Only add packages you have confirmed are malware: anything listed here is shown as a THREAT.

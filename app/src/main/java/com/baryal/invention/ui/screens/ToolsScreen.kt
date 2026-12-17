@@ -1,0 +1,524 @@
+package com.baryal.invention.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeveloperMode
+import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material.icons.rounded.FormatSize
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.KeyboardCapslock
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.baryal.invention.BuildConfig
+import com.baryal.invention.core.Perms
+import com.baryal.invention.core.Prefs
+import com.baryal.invention.core.Shell
+import com.baryal.invention.text.FancyText
+import com.baryal.invention.ui.components.Chip
+import com.baryal.invention.ui.components.GlassButton
+import com.baryal.invention.ui.components.GlassCard
+import com.baryal.invention.ui.components.IconBadge
+import com.baryal.invention.ui.components.IosSwitch
+import com.baryal.invention.ui.components.LargeTitle
+import com.baryal.invention.ui.components.ScreenPadding
+import com.baryal.invention.ui.components.SectionLabel
+import com.baryal.invention.ui.components.Segmented
+import com.baryal.invention.ui.components.SettingRow
+import com.baryal.invention.ui.components.rememberResumeTick
+import com.baryal.invention.ui.theme.AppFonts
+import com.baryal.invention.ui.theme.IOS
+import com.baryal.invention.ui.theme.LocalGlass
+import kotlinx.coroutines.launch
+
+enum class ToolPage { HUB, SHIZUKU, TEXT, KEYBOARD, APPEARANCE }
+
+@Composable
+fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = {
+            if (targetState != ToolPage.HUB) {
+                (slideInHorizontally(tween(280)) { it / 3 } + fadeIn(tween(220))) togetherWith fadeOut(tween(150))
+            } else {
+                (slideInHorizontally(tween(280)) { -it / 3 } + fadeIn(tween(220))) togetherWith
+                    (slideOutHorizontally(tween(200)) { it / 3 } + fadeOut(tween(150)))
+            }
+        },
+        label = "toolpage",
+    ) { p ->
+        val back = { onPage(ToolPage.HUB) }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            contentPadding = ScreenPadding,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            when (p) {
+                ToolPage.HUB -> hub(onPage)
+                ToolPage.SHIZUKU -> shizukuPage(back)
+                ToolPage.TEXT -> textPage(back)
+                ToolPage.KEYBOARD -> keyboardPage(back)
+                ToolPage.APPEARANCE -> appearancePage(back)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackHeader(title: String, subtitle: String?, onBack: () -> Unit) {
+    val g = LocalGlass.current
+    Column {
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable(onClick = onBack)
+                .padding(end = 12.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = IOS.Blue)
+            Spacer(Modifier.width(4.dp))
+            Text("Tools", color = IOS.Blue, fontSize = 17.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        LargeTitle(title, subtitle)
+    }
+}
+
+@Composable
+private fun Arrow() {
+    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = LocalGlass.current.subtext)
+}
+
+// ------------------------------------------------------------------ HUB
+private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
+    item { LargeTitle("Tools", "Everything else, in one place") }
+    item {
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.Keyboard, IOS.Blue, "iPhone Keyboard", "iOS-style keyboard for your whole phone", onClick = { onPage(ToolPage.KEYBOARD) }) { Arrow() }
+            SettingRow(Icons.Rounded.TextFields, IOS.Purple, "Text & Font Changer", "Fancy fonts, system text size", onClick = { onPage(ToolPage.TEXT) }) { Arrow() }
+            SettingRow(Icons.Rounded.Palette, IOS.Pink, "Appearance", "Dark / light mode and app font", onClick = { onPage(ToolPage.APPEARANCE) }) { Arrow() }
+        }
+    }
+    item {
+        val state by Shell.state.collectAsState()
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(
+                Icons.Rounded.Usb, if (state == Shell.State.READY) IOS.Green else IOS.Orange,
+                "Shizuku & Wireless Debugging",
+                if (state == Shell.State.READY) "Connected" else "Unlocks FPS, boost and system tweaks",
+                onClick = { onPage(ToolPage.SHIZUKU) },
+            ) { Arrow() }
+        }
+    }
+    item {
+        val g = LocalGlass.current
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.Info, IOS.Indigo)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Baryals Invention", color = g.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Version ${BuildConfig.VERSION_NAME}", color = g.subtext, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ SHIZUKU
+private fun LazyListScope.shizukuPage(onBack: () -> Unit) {
+    item { BackHeader("Shizuku", "ADB powers without root", onBack) }
+    item {
+        val ctx = LocalContext.current
+        val g = LocalGlass.current
+        val state by Shell.state.collectAsState()
+        rememberResumeTick()
+        val (color, label) = when (state) {
+            Shell.State.READY -> IOS.Green to "Connected"
+            Shell.State.NO_PERMISSION -> IOS.Orange to "Needs permission"
+            Shell.State.CONNECTING -> IOS.Blue to "Connecting…"
+            Shell.State.NOT_INSTALLED -> IOS.Red to "Shizuku not installed"
+            Shell.State.NOT_RUNNING -> IOS.Orange to "Shizuku not running"
+        }
+        GlassCard(Modifier.fillMaxWidth(), tint = color) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.Usb, color, size = 44.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(label, color = g.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Status", color = g.subtext, fontSize = 13.sp)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            when (state) {
+                Shell.State.NOT_INSTALLED -> GlassButton("Get Shizuku", modifier = Modifier.fillMaxWidth(), color = color) {
+                    Perms.openUrl(ctx, "https://play.google.com/store/apps/details?id=${Shell.SHIZUKU_PACKAGE}")
+                }
+                Shell.State.NOT_RUNNING -> GlassButton("Open Shizuku to start it", modifier = Modifier.fillMaxWidth(), color = color) {
+                    ctx.packageManager.getLaunchIntentForPackage(Shell.SHIZUKU_PACKAGE)?.let { ctx.startActivity(it) }
+                }
+                Shell.State.NO_PERMISSION -> GlassButton("Allow access", modifier = Modifier.fillMaxWidth(), color = color) { Shell.requestPermission() }
+                Shell.State.CONNECTING -> GlassButton("Retry", modifier = Modifier.fillMaxWidth(), filled = false) { Shell.refresh() }
+                Shell.State.READY -> GlassButton("Refresh", modifier = Modifier.fillMaxWidth(), filled = false) { Shell.refresh() }
+            }
+        }
+    }
+    item {
+        val ctx = LocalContext.current
+        val g = LocalGlass.current
+        SectionLabel("Start it with Wireless debugging")
+        GlassCard(Modifier.fillMaxWidth()) {
+            val steps = listOf(
+                "Install Shizuku from the Play Store (or its GitHub page).",
+                "Turn on Developer options: Settings → About phone → tap Build number 7 times.",
+                "Connect to Wi-Fi, then turn on Developer options → Wireless debugging.",
+                "Open Shizuku → Start via Wireless debugging → Pairing, and enter the pairing code from the notification.",
+                "Tap Start in Shizuku, come back here and tap Allow access.",
+            )
+            steps.forEachIndexed { i, s ->
+                Row(Modifier.padding(vertical = 6.dp)) {
+                    Text(
+                        "${i + 1}",
+                        color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                        modifier = Modifier.size(24.dp).clip(CircleShape).background(IOS.Blue).padding(top = 3.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(s, color = g.text, fontSize = 14.sp, lineHeight = 19.sp)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassButton("Developer options", icon = Icons.Rounded.DeveloperMode, filled = false) {
+                    Perms.openSettings(ctx, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                }
+                GlassButton("Wi-Fi", icon = Icons.Rounded.Wifi, filled = false) {
+                    Perms.openSettings(ctx, Settings.ACTION_WIFI_SETTINGS)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Wireless debugging turns off when you restart the phone, so start Shizuku again after a reboot.", color = g.subtext, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+    }
+    item {
+        val g = LocalGlass.current
+        SectionLabel("What it unlocks")
+        GlassCard(Modifier.fillMaxWidth()) {
+            listOf(
+                "Real FPS in any game or app",
+                "CPU speed on phones that hide it",
+                "Boost: clear background apps",
+                "Lock max refresh rate, animation speed",
+                "System-wide text size",
+                "One-tap iPhone keyboard setup",
+            ).forEach {
+                Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CheckCircle, null, tint = IOS.Green, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(it, color = g.text, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ TEXT
+private fun LazyListScope.textPage(onBack: () -> Unit) {
+    item { BackHeader("Text Changer", "Fonts that paste anywhere", onBack) }
+    item {
+        val ctx = LocalContext.current
+        val g = LocalGlass.current
+        var input by remember { mutableStateOf("Baryals Invention") }
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+            Text("Type something", color = g.subtext, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            BasicTextField(
+                value = input,
+                onValueChange = { input = it },
+                textStyle = TextStyle(color = g.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                cursorBrush = SolidColor(IOS.Blue),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(g.chip)
+                    .padding(14.dp),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 8.dp) {
+            FancyText.styles.forEach { style ->
+                val out = remember(input, style) { style.convert(input.ifEmpty { "Baryal" }) }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { copy(ctx, out) }
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(style.name, color = g.subtext, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(out, color = g.text, fontSize = 18.sp, maxLines = 2)
+                    }
+                    Icon(Icons.Rounded.ContentCopy, "Copy", tint = IOS.Blue, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+    item {
+        val ctx = LocalContext.current
+        val g = LocalGlass.current
+        val scope = rememberCoroutineScope()
+        val state by Shell.state.collectAsState()
+        val current = remember { Settings.System.getFloat(ctx.contentResolver, Settings.System.FONT_SCALE, 1f) }
+        var scale by remember { mutableFloatStateOf(current) }
+        SectionLabel("System text size")
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.FormatSize, IOS.Orange)
+                Spacer(Modifier.width(12.dp))
+                Text("Text size ${"%.2f".format(scale)}×", color = g.text, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Chip(if (state == Shell.State.READY) "Shizuku" else "Needs Shizuku")
+            }
+            Text("Aa  The quick brown fox", color = g.text, fontSize = (16 * scale).sp, modifier = Modifier.padding(vertical = 10.dp))
+            Slider(
+                value = scale,
+                onValueChange = { scale = it },
+                valueRange = 0.8f..1.6f,
+                steps = 15,
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = IOS.Blue, inactiveTrackColor = g.chip),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassButton("Apply to phone", enabled = state == Shell.State.READY) {
+                    scope.launch {
+                        Shell.exec("settings put system font_scale $scale")
+                        Toast.makeText(ctx, "Text size set to ${"%.2f".format(scale)}×", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                GlassButton("Reset", filled = false, enabled = state == Shell.State.READY) {
+                    scale = 1f
+                    scope.launch { Shell.exec("settings put system font_scale 1.0") }
+                }
+            }
+        }
+    }
+    item {
+        val ctx = LocalContext.current
+        val g = LocalGlass.current
+        SectionLabel("System font style")
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.FontDownload, IOS.Purple)
+                Spacer(Modifier.width(12.dp))
+                Text("Change the whole phone's font", color = g.text, fontWeight = FontWeight.Medium)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Android only lets the phone's own settings switch the system font (no app can, even with Shizuku). " +
+                    "Samsung: Display → Font size and style. Xiaomi/Oppo/Vivo: Themes app. Pixel: Wallpaper & style.",
+                color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            GlassButton("Open display settings", filled = false) { Perms.openSettings(ctx, Settings.ACTION_DISPLAY_SETTINGS) }
+        }
+    }
+}
+
+private fun copy(ctx: android.content.Context, text: String) {
+    val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return
+    cm.setPrimaryClip(ClipData.newPlainText("text", text))
+    Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show()
+}
+
+// ------------------------------------------------------------------ KEYBOARD
+private fun LazyListScope.keyboardPage(onBack: () -> Unit) {
+    item { BackHeader("iPhone Keyboard", "iOS look on your Android", onBack) }
+    item {
+        val ctx = LocalContext.current
+        val g = LocalGlass.current
+        val scope = rememberCoroutineScope()
+        val tick = rememberResumeTick()
+        val state by Shell.state.collectAsState()
+        val enabled = remember(tick) { Perms.isKeyboardEnabled(ctx) }
+        val isDefault = remember(tick) { Perms.isKeyboardDefault(ctx) }
+        GlassCard(Modifier.fillMaxWidth(), tint = if (isDefault) IOS.Green else IOS.Blue) {
+            StepRow(1, "Turn on Baryal Keyboard", enabled) { Perms.openSettings(ctx, Settings.ACTION_INPUT_METHOD_SETTINGS) }
+            StepRow(2, "Switch to it", isDefault) {
+                ctx.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+            }
+            if (state == Shell.State.READY && !isDefault) {
+                Spacer(Modifier.height(8.dp))
+                GlassButton("One-tap setup (Shizuku)", icon = Icons.Rounded.AutoAwesome, modifier = Modifier.fillMaxWidth()) {
+                    scope.launch {
+                        val id = Perms.keyboardId(ctx)
+                        Shell.exec("ime enable $id; ime set $id")
+                        Toast.makeText(ctx, "Baryal Keyboard is on", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            var test by remember { mutableStateOf("") }
+            TextField(
+                value = test,
+                onValueChange = { test = it },
+                placeholder = { Text("Tap here to try it") },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = g.chip, unfocusedContainerColor = g.chip,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    focusedTextColor = g.text, unfocusedTextColor = g.text,
+                ),
+            )
+        }
+    }
+    item {
+        val kbTheme by Prefs.kbTheme.flow.collectAsState()
+        val haptics by Prefs.kbHaptics.flow.collectAsState()
+        val sound by Prefs.kbSound.flow.collectAsState()
+        val autoCap by Prefs.kbAutoCap.flow.collectAsState()
+        val dbl by Prefs.kbDoubleSpace.flow.collectAsState()
+        SectionLabel("Keyboard style")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+            Segmented(listOf("Auto", "Light", "Dark"), kbTheme, { Prefs.kbTheme.value = it })
+            Spacer(Modifier.height(10.dp))
+            SettingRow(Icons.Rounded.Vibration, IOS.Pink, "Haptic feedback") { IosSwitch(haptics, { Prefs.kbHaptics.value = it }) }
+            SettingRow(Icons.Rounded.VolumeUp, IOS.Orange, "Key clicks") { IosSwitch(sound, { Prefs.kbSound.value = it }) }
+            SettingRow(Icons.Rounded.KeyboardCapslock, IOS.Blue, "Auto-capitalization") { IosSwitch(autoCap, { Prefs.kbAutoCap.value = it }) }
+            SettingRow(Icons.Rounded.TouchApp, IOS.Green, "\".\" shortcut", "Double-tap space for a period") { IosSwitch(dbl, { Prefs.kbDoubleSpace.value = it }) }
+        }
+    }
+    item {
+        val g = LocalGlass.current
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+            Text(
+                "Tips: double-tap ⇧ for caps lock, hold ⌫ to delete fast, slide your finger to fix a key before letting go. " +
+                    "The top bar has Paste, quick emojis and cursor arrows. Tap 🌐 to switch keyboards.",
+                color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepRow(n: Int, text: String, done: Boolean, onClick: () -> Unit) {
+    val g = LocalGlass.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null,
+            tint = if (done) IOS.Green else g.subtext, modifier = Modifier.size(24.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text("$n. $text", color = g.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        if (!done) Text("Open", color = IOS.Blue, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+// ------------------------------------------------------------------ APPEARANCE
+private fun LazyListScope.appearancePage(onBack: () -> Unit) {
+    item { BackHeader("Appearance", null, onBack) }
+    item {
+        val mode by Prefs.themeMode.flow.collectAsState()
+        SectionLabel("Theme")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.DarkMode, IOS.Indigo)
+                Spacer(Modifier.width(12.dp))
+                Segmented(listOf("System", "Dark", "Light"), mode, { Prefs.themeMode.value = it })
+            }
+        }
+    }
+    item { SectionLabel("App font") }
+    items(AppFonts.size) { i ->
+        val g = LocalGlass.current
+        val font by Prefs.appFont.flow.collectAsState()
+        val f = AppFonts[i]
+        GlassCard(
+            Modifier.fillMaxWidth(), contentPadding = 16.dp,
+            tint = if (font == i) IOS.Blue else null,
+            onClick = { Prefs.appFont.value = i },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(f.name, color = g.text, fontFamily = f.family, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("The quick brown fox jumps", color = g.subtext, fontFamily = f.family, fontSize = 13.sp)
+                }
+                if (font == i) Icon(Icons.Rounded.CheckCircle, null, tint = IOS.Blue)
+            }
+        }
+    }
+}

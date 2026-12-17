@@ -1,0 +1,2 @@
+-keep class com.baryal.invention.core.ShellService { *; }
+-keep class rikka.shizuku.** { *; }

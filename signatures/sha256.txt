@@ -1,0 +1,7 @@
+# Baryals Invention virus signatures (SHA-256 of known-bad files)
+# One hash per line. Lines starting with # are ignored.
+# The app downloads this file from your GitHub repo, so adding a hash here
+# and pushing updates every phone running the app on its next scan.
+#
+# EICAR antivirus test file (harmless, used to prove detection works)
+275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f

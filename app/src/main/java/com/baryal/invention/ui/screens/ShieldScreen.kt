@@ -1,0 +1,287 @@
+package com.baryal.invention.ui.screens
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GppBad
+import androidx.compose.material.icons.rounded.GppGood
+import androidx.compose.material.icons.rounded.GppMaybe
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.baryal.invention.core.Perms
+import com.baryal.invention.core.Prefs
+import com.baryal.invention.security.Finding
+import com.baryal.invention.security.ScanRepository
+import com.baryal.invention.security.ScanScheduler
+import com.baryal.invention.security.Signatures
+import com.baryal.invention.security.TargetKind
+import com.baryal.invention.security.Verdict
+import com.baryal.invention.ui.components.Chip
+import com.baryal.invention.ui.components.GlassButton
+import com.baryal.invention.ui.components.GlassCard
+import com.baryal.invention.ui.components.IconBadge
+import com.baryal.invention.ui.components.IosSwitch
+import com.baryal.invention.ui.components.LargeTitle
+import com.baryal.invention.ui.components.ScreenPadding
+import com.baryal.invention.ui.components.SectionLabel
+import com.baryal.invention.ui.components.SettingRow
+import com.baryal.invention.ui.components.StatusRing
+import com.baryal.invention.ui.components.rememberResumeTick
+import com.baryal.invention.ui.components.timeAgo
+import com.baryal.invention.ui.theme.IOS
+import com.baryal.invention.ui.theme.LocalGlass
+import kotlinx.coroutines.launch
+import java.io.File
+
+@Composable
+fun ShieldScreen() {
+    val ctx = LocalContext.current
+    val g = LocalGlass.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { ScanRepository.ensureLoaded() }
+    val report by ScanRepository.report.collectAsState()
+    val progress by ScanRepository.progress.collectAsState()
+    val daily by Prefs.dailyScan.flow.collectAsState()
+    val sigCount by Signatures.count.collectAsState()
+    val sigUpdated by Signatures.lastUpdate.collectAsState()
+    val tick = rememberResumeTick()
+    val hasFiles = remember(tick) { Perms.hasAllFiles(ctx) }
+    var updating by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<Finding?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = ScreenPadding,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item { LargeTitle("Shield", "Virus & malware scanner") }
+
+        item {
+            val r = report
+            val p = progress
+            val color = when {
+                p != null -> IOS.Blue
+                r == null -> IOS.Orange
+                r.threats > 0 -> IOS.Red
+                r.suspicious > 0 -> IOS.Orange
+                else -> IOS.Green
+            }
+            GlassCard(Modifier.fillMaxWidth(), tint = color) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    StatusRing(
+                        color = color,
+                        icon = when {
+                            p != null -> Icons.Rounded.Radar
+                            r != null && r.threats > 0 -> Icons.Rounded.GppBad
+                            r != null && r.suspicious == 0 -> Icons.Rounded.GppGood
+                            else -> Icons.Rounded.GppMaybe
+                        },
+                        busy = p != null,
+                        fraction = p?.fraction,
+                        size = 140.dp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    val title = when {
+                        p != null -> p.phase
+                        r == null -> "Never scanned"
+                        r.threats > 0 -> "${r.threats} threat${if (r.threats == 1) "" else "s"} found"
+                        r.suspicious > 0 -> "${r.suspicious} to review"
+                        else -> "No threats found"
+                    }
+                    Text(title, color = g.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    val sub = when {
+                        p != null -> p.detail.ifEmpty { "Working…" }
+                        r == null -> "Scan checks every installed app and all your files"
+                        else -> "${timeAgo(r.time)} · ${r.appsScanned} apps · ${if (r.filesIncluded) "${r.filesScanned} files" else "files skipped"} · ${r.durationMs / 1000}s"
+                    }
+                    Text(sub, color = g.subtext, fontSize = 13.sp, maxLines = 2)
+                    Spacer(Modifier.height(16.dp))
+                    if (p != null) {
+                        GlassButton("Stop", icon = Icons.Rounded.Stop, color = IOS.Red, filled = false) { ScanRepository.cancel() }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassButton("Full scan", icon = Icons.Rounded.Radar, color = color) {
+                                ScanRepository.start(ctx, includeFiles = true)
+                            }
+                            GlassButton("Apps only", icon = Icons.Rounded.Apps, color = color, filled = false) {
+                                ScanRepository.start(ctx, includeFiles = false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!hasFiles) {
+            item {
+                GlassCard(Modifier.fillMaxWidth(), tint = IOS.Orange, contentPadding = 14.dp) {
+                    SettingRow(Icons.Rounded.Folder, IOS.Orange, "Allow file access", "Needed to scan all your files, downloads and APKs") {}
+                    Spacer(Modifier.height(8.dp))
+                    GlassButton("Allow", color = IOS.Orange, modifier = Modifier.fillMaxWidth()) {
+                        (ctx as? Activity)?.let { Perms.requestAllFiles(it) }
+                    }
+                }
+            }
+        }
+
+        val findings = report?.findings.orEmpty()
+        if (findings.isNotEmpty() && progress == null) {
+            item { SectionLabel("Results") }
+            items(findings, key = { it.target }) { f ->
+                FindingCard(
+                    f,
+                    onRemove = {
+                        if (f.kind == TargetKind.APP) {
+                            ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${f.target}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } else {
+                            confirmDelete = f
+                        }
+                    },
+                    onTrust = {
+                        if (f.kind == TargetKind.APP) Prefs.trustedApps.add(f.target)
+                        ScanRepository.dismiss(f.target)
+                    },
+                )
+            }
+        }
+
+        item {
+            SectionLabel("Protection")
+            GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                SettingRow(Icons.Rounded.Schedule, IOS.Indigo, "Daily auto-scan", "Checks all apps and files once a day") {
+                    IosSwitch(daily, { on ->
+                        Prefs.dailyScan.value = on
+                        if (on) ScanScheduler.schedule(ctx) else ScanScheduler.cancel(ctx)
+                    })
+                }
+                SettingRow(
+                    Icons.Rounded.CloudDownload, IOS.Teal, "Virus signatures",
+                    "$sigCount loaded" + if (sigUpdated > 0) " · updated ${timeAgo(sigUpdated)}" else "",
+                ) {
+                    GlassButton(if (updating) "…" else "Update", filled = false, enabled = !updating) {
+                        updating = true
+                        scope.launch {
+                            val res = Signatures.update(ctx)
+                            updating = false
+                            Toast.makeText(
+                                ctx,
+                                res.fold({ "Signatures updated ($it)" }, { "Update failed: ${it.message}" }),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }
+                }
+                if (Prefs.trustedApps.value.isNotEmpty()) {
+                    SettingRow(Icons.Rounded.VerifiedUser, IOS.Green, "Trusted apps", "${Prefs.trustedApps.value.size} ignored · tap to reset", onClick = {
+                        Prefs.trustedApps.value = emptySet()
+                        Toast.makeText(ctx, "Trusted list cleared", Toast.LENGTH_SHORT).show()
+                    })
+                }
+            }
+        }
+
+        item {
+            GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.Info, IOS.Blue, size = 28.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("How detection works", color = g.text, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Threat: only shown when an app or file exactly matches the virus signature list, so a red alert is never a guess.\n\n" +
+                        "Review: an app installed from outside an app store that shows two or more strong malware patterns at once " +
+                        "(for example screen reading plus fake overlays). Apps from Play Store and other stores are never flagged by guesses.\n\n" +
+                        "Add new signatures to the signatures folder on GitHub and every phone picks them up.",
+                    color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
+                )
+            }
+        }
+    }
+
+    confirmDelete?.let { f ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("Delete this file?") },
+            text = { Text("${f.title}\n\nThis permanently deletes it from your phone. It can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = try { File(f.target).delete() } catch (_: Exception) { false }
+                    if (ok) ScanRepository.dismiss(f.target)
+                    Toast.makeText(ctx, if (ok) "Deleted" else "Couldn't delete it", Toast.LENGTH_SHORT).show()
+                    confirmDelete = null
+                }) { Text("Delete", color = IOS.Red) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun FindingCard(f: Finding, onRemove: () -> Unit, onTrust: () -> Unit) {
+    val g = LocalGlass.current
+    val color = if (f.verdict == Verdict.THREAT) IOS.Red else IOS.Orange
+    GlassCard(Modifier.fillMaxWidth(), tint = color, contentPadding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(if (f.kind == TargetKind.APP) Icons.Rounded.Apps else Icons.Rounded.Description, color)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(f.title, color = g.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
+                Text(f.target, color = g.subtext, fontSize = 12.sp, maxLines = 1)
+            }
+            Chip(if (f.verdict == Verdict.THREAT) "THREAT" else "REVIEW", color)
+        }
+        Spacer(Modifier.height(10.dp))
+        f.reasons.forEach { reason ->
+            Text("•  $reason", color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 1.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassButton(
+                if (f.kind == TargetKind.APP) "Uninstall" else "Delete",
+                icon = Icons.Rounded.Delete, color = IOS.Red,
+                onClick = onRemove,
+            )
+            GlassButton(if (f.kind == TargetKind.APP) "Trust app" else "Ignore", filled = false, onClick = onTrust)
+        }
+    }
+}
