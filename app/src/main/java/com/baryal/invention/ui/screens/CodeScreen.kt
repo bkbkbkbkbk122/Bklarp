@@ -81,7 +81,7 @@ private val codeStyle = TextStyle(
 private val editorBg = Color(0xFF0E0E18)
 
 @Composable
-fun CodeScreen() {
+fun CodeScreen(onBack: () -> Unit = {}) {
     val ctx = LocalContext.current
     val g = LocalGlass.current
     var lang by remember { mutableStateOf(CodeLang.entries.getOrElse(Prefs.codeLang.value) { CodeLang.JS }) }
@@ -157,7 +157,7 @@ fun CodeScreen() {
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 100.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { LargeTitle("Code") }
+            Box(Modifier.weight(1f)) { BackHeader("Code", null, onBack) }
             ToolIcon(Icons.Rounded.FolderOpen, "Open") { openLauncher.launch(arrayOf("text/*", "application/*")) }
             ToolIcon(Icons.Rounded.Save, "Save") { save() }
             ToolIcon(Icons.Rounded.Restore, "Sample") { value = TextFieldValue(SyntaxHighlighter.sample(lang)); fileUri = null }

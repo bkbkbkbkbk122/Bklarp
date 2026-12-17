@@ -213,7 +213,7 @@ fun HomeScreen(onTab: (Int) -> Unit, onTool: (ToolPage) -> Unit) {
                 QuickRow(Icons.Rounded.Build, IOS.Orange, "Shizuku Toolbox", "Ad blocker, app freezer, terminal & more") { onTool(ToolPage.TOOLBOX) }
                 QuickRow(Icons.Rounded.Keyboard, IOS.Blue, "iPhone keyboard", "Make your keyboard look like iOS") { onTool(ToolPage.KEYBOARD) }
                 QuickRow(Icons.Rounded.TextFields, IOS.Purple, "Text & font changer", "Fancy fonts that paste anywhere") { onTool(ToolPage.TEXT) }
-                QuickRow(Icons.Rounded.Code, IOS.Green, "Code editor", "Write and run code") { onTab(Tabs.CODE) }
+                QuickRow(Icons.Rounded.Code, IOS.Green, "Code editor", "Write and run code") { onTool(ToolPage.CODE) }
             }
         }
 

@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
@@ -45,14 +45,14 @@ import androidx.compose.ui.unit.sp
 import com.baryal.invention.ui.theme.IOS
 import com.baryal.invention.ui.theme.LocalGlass
 
-private data class TabItem(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class TabItem(val id: Int, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
-private val tabItems = listOf(
-    TabItem("Home", Icons.Rounded.Home),
-    TabItem("Shield", Icons.Rounded.Shield),
-    TabItem("Speed", Icons.Rounded.Speed),
-    TabItem("Code", Icons.Rounded.Code),
-    TabItem("Tools", Icons.Rounded.Widgets),
+private val tabItems = listOfNotNull(
+    TabItem(0, "Home", Icons.Rounded.Home),
+    TabItem(1, "Shield", Icons.Rounded.Shield),
+    if (com.baryal.invention.BuildConfig.PLAY) null else TabItem(2, "TikTok", Icons.Rounded.MusicNote),
+    TabItem(3, "Speed", Icons.Rounded.Speed),
+    TabItem(4, "Tools", Icons.Rounded.Widgets),
 )
 
 /** Floating liquid-glass tab bar with a sliding bubble. */
@@ -78,7 +78,8 @@ fun FloatingTabBar(selected: Int, onSelect: (Int) -> Unit) {
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight()) {
             val itemW = maxWidth / tabItems.size
-            val x by animateDpAsState(itemW * selected, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "bubble")
+            val selIndex = tabItems.indexOfFirst { it.id == selected }.coerceAtLeast(0)
+            val x by animateDpAsState(itemW * selIndex, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "bubble")
             Box(
                 Modifier
                     .offset(x = x)
@@ -94,7 +95,8 @@ fun FloatingTabBar(selected: Int, onSelect: (Int) -> Unit) {
                     .border(1.dp, Color.White.copy(alpha = if (g.flat) 0.10f else if (g.dark) 0.25f else 0.7f), RoundedCornerShape(28.dp))
             )
             Row(Modifier.fillMaxWidth().fillMaxHeight(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                tabItems.forEachIndexed { i, item ->
+                tabItems.forEach { item ->
+                    val i = item.id
                     val active = i == selected
                     val tint by animateColorAsState(if (active) (if (g.dark) Color.White else IOS.Blue) else g.subtext, label = "tint")
                     Column(

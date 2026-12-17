@@ -89,6 +89,10 @@ fun IphoneModeScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
                 SettingRow(Icons.Rounded.BatteryAlert, IOS.Red, "Low battery alert", "Opens at 20%") {
                     IosSwitch(battery, { Prefs.islandBattery.value = it })
                 }
+                val autoAlign by Prefs.islandAutoAlign.flow.collectAsState()
+                SettingRow(Icons.Rounded.PhoneIphone, IOS.Blue, "Line up with camera", "Finds your front camera and centres the island on it") {
+                    IosSwitch(autoAlign, { Prefs.islandAutoAlign.value = it; if (islandOn) IslandService.start(ctx, IslandService.ACTION_UPDATE) })
+                }
                 Spacer(Modifier.height(8.dp))
                 Text("Size: ${width.roundToInt()} dp", color = g.subtext, fontSize = 13.sp)
                 Slider(
@@ -96,7 +100,7 @@ fun IphoneModeScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
                     onValueChangeFinished = { Prefs.islandWidth.value = width.roundToInt(); if (islandOn) IslandService.start(ctx, IslandService.ACTION_UPDATE) },
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = IOS.Blue, inactiveTrackColor = g.chip),
                 )
-                Text("Height from top: ${yOff.roundToInt()} dp. Line it up with your camera", color = g.subtext, fontSize = 13.sp)
+                Text("Fine-tune height: ${yOff.roundToInt()} (10 = default)", color = g.subtext, fontSize = 13.sp)
                 Slider(
                     value = yOff, onValueChange = { yOff = it }, valueRange = 0f..40f,
                     onValueChangeFinished = { Prefs.islandY.value = yOff.roundToInt(); if (islandOn) IslandService.start(ctx, IslandService.ACTION_UPDATE) },

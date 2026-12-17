@@ -102,4 +102,9 @@ dependencies {
     // QR: Google's code scanner (no camera permission needed) + ZXing to create codes
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.zxing:core:3.5.3")
+
+    // TikTok saver player: background playback with loop / auto-next
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("androidx.media3:media3-session:1.4.1")
 }

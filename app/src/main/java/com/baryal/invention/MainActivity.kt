@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import com.baryal.invention.core.Notifications
 import com.baryal.invention.core.Shell
 import com.baryal.invention.ui.components.LiquidBackground
-import com.baryal.invention.ui.screens.CodeScreen
 import com.baryal.invention.ui.screens.FloatingTabBar
 import com.baryal.invention.ui.screens.HomeScreen
 import com.baryal.invention.ui.screens.PerformanceScreen
@@ -87,8 +86,8 @@ object Inbox {
 object Tabs {
     const val HOME = 0
     const val SHIELD = 1
-    const val SPEED = 2
-    const val CODE = 3
+    const val TIKTOK = 2
+    const val SPEED = 3
     const val TOOLS = 4
 }
 
@@ -104,6 +103,19 @@ fun AppRoot() {
         if (Build.VERSION.SDK_INT >= 33 && !Notifications.canPost(context)) {
             notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    // Show the last crash, if there was one, so it can be copied and reported
+    var crash by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val f = java.io.File(context.filesDir, "last_crash.txt")
+        if (f.exists()) {
+            crash = f.readText()
+            f.delete()
+        }
+    }
+    crash?.let { text ->
+        com.baryal.invention.ui.components.OutputDialog("Heros closed unexpectedly last time", "Copy this and send it to the developer so it can be fixed:\n\n$text") { crash = null }
     }
 
     BackHandler(enabled = tab == Tabs.TOOLS && toolPage != ToolPage.HUB.name) { toolPage = ToolPage.HUB.name }
@@ -131,7 +143,7 @@ fun AppRoot() {
                 Tabs.HOME -> HomeScreen(onTab = { tab = it }, onTool = openTool)
                 Tabs.SHIELD -> ShieldScreen(onFileCheck = { openTool(ToolPage.FILE_CHECK) })
                 Tabs.SPEED -> PerformanceScreen(onTool = openTool)
-                Tabs.CODE -> CodeScreen()
+                Tabs.TIKTOK -> com.baryal.invention.ui.screens.TikTokScreen()
                 else -> ToolsScreen(
                     page = ToolPage.valueOf(toolPage),
                     onPage = { toolPage = it.name },

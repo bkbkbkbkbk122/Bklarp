@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.FindInPage
@@ -125,7 +126,7 @@ enum class ToolPage {
     TOOLBOX, APPS, TERMINAL,
     DEVICE_INFO, PRIVACY, CLEANER, HW_TEST, NET_TEST, UTILITIES,
     SECURITY, LINK, GAMES, SCREEN_TIME, QR, DOC_TERMS, DOC_PRIVACY, DOC_LICENSES,
-    FILE_CHECK, IPHONE,
+    FILE_CHECK, IPHONE, CODE, CLICKER, SPACE,
 }
 
 /** Standard tool page: back button, big title, scrolling content. */
@@ -173,6 +174,9 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
             ToolPage.SCREEN_TIME -> ScreenTimeScreen(back)
             ToolPage.QR -> QrScreen(back, onPage)
             ToolPage.FILE_CHECK -> FileCheckScreen(back)
+            ToolPage.CODE -> CodeScreen(back)
+            ToolPage.CLICKER -> ClickerScreen(back, onPage)
+            ToolPage.SPACE -> SpaceScreen(back, onPage)
             ToolPage.IPHONE -> IphoneModeScreen(back, onPage)
             ToolPage.DOC_TERMS -> LegalScreen("TERMS.md", back)
             ToolPage.DOC_PRIVACY -> LegalScreen("PRIVACY.md", back)
@@ -233,6 +237,9 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
     item {
         SectionLabel("Everyday")
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.TouchApp, IOS.Orange, "Auto Clicker & Macros", "Tap and swipe for you, on repeat", onClick = { onPage(ToolPage.CLICKER) }) { Arrow() }
+            SettingRow(Icons.Rounded.Layers, IOS.Indigo, "Heros Space", "A separate, isolated space for apps (second accounts, risky apps)", onClick = { onPage(ToolPage.SPACE) }) { Arrow() }
+            SettingRow(Icons.Rounded.Code, IOS.Green, "Code Editor", "Write and run JavaScript and HTML", onClick = { onPage(ToolPage.CODE) }) { Arrow() }
             SettingRow(Icons.Rounded.PhoneIphone, IOS.Blue, "iPhone Mode", "Dynamic Island, iOS animations, keyboard, fonts", onClick = { onPage(ToolPage.IPHONE) }) { Arrow() }
             SettingRow(Icons.Rounded.SportsEsports, IOS.Pink, "Game Booster", "Boost and launch games in one tap", onClick = { onPage(ToolPage.GAMES) }) { Arrow() }
             SettingRow(Icons.Rounded.HourglassBottom, IOS.Indigo, "Screen Time", "How long you spend in each app", onClick = { onPage(ToolPage.SCREEN_TIME) }) { Arrow() }

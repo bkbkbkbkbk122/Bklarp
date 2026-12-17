@@ -36,6 +36,18 @@ object Prefs {
     val kbAutoCorrect = BoolPref("kb_autocorrect", true)
     val kbSuggest = BoolPref("kb_suggest", true)
 
+    /** TikTok share: 0 = ask, 1 = video, 2 = song, 3 = both */
+    val ttAuto = IntPref("tt_auto", 0)
+    /** 0 = loop one, 1 = auto-play next */
+    val ttPlayMode = IntPref("tt_play_mode", 1)
+    val ttExport = BoolPref("tt_export", true)
+
+    val clickInterval = IntPref("click_interval", 300)
+    val clickRepeat = IntPref("click_repeat", 0)
+    val clickPoints = StringPref("click_points", "")
+    val macros = StringPref("macros", "")
+    val islandAutoAlign = BoolPref("island_auto", true)
+
     val gameClear = BoolPref("game_clear", true)
     val gameDnd = BoolPref("game_dnd", false)
     val gameHz = BoolPref("game_hz", true)

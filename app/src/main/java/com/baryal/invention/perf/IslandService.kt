@@ -127,12 +127,46 @@ class IslandService : Service() {
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
 
+    /** Where the front camera is, so the island sits right on it. */
+    private fun cutout(): android.graphics.Rect? {
+        if (Build.VERSION.SDK_INT < 30 || !Prefs.islandAutoAlign.value) return null
+        return try {
+            val m = getSystemService(WindowManager::class.java)?.currentWindowMetrics ?: return null
+            val c = m.windowInsets.displayCutout ?: return null
+            c.boundingRects.firstOrNull { it.top < dp(80f) && it.width() < m.bounds.width() / 2 }
+        } catch (_: Exception) { null }
+    }
+
+    private fun place(p: WindowManager.LayoutParams, v: IslandView) {
+        val cam = cutout()
+        val screenW = resources.displayMetrics.widthPixels
+        if (cam != null) {
+            v.idleHeight = maxOf(dp(30f), cam.height() + dp(8f))
+            v.idleWidth = maxOf(dp(Prefs.islandWidth.value.toFloat()), cam.width() + dp(40f))
+            v.centerX = cam.centerX().toFloat()
+            p.y = (cam.centerY() - v.idleHeight / 2).toInt().coerceAtLeast(0) + dp(Prefs.islandY.value.toFloat() - 10f).toInt()
+        } else {
+            v.idleHeight = dp(34f)
+            v.idleWidth = dp(Prefs.islandWidth.value.toFloat())
+            v.centerX = screenW / 2f
+            p.y = dp(Prefs.islandY.value.toFloat()).toInt()
+        }
+        v.screenWidth = screenW
+        v.relayout()
+    }
+
     private fun applyPrefs() {
         val v = island ?: return
         val p = lp ?: return
-        v.idleWidth = dp(Prefs.islandWidth.value.toFloat())
-        p.y = dp(Prefs.islandY.value.toFloat()).toInt()
-        v.relayout()
+        place(p, v)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val v = island ?: return
+        // Hide in landscape (videos, games), like the iPhone island stays out of the way
+        v.visibility = if (newConfig.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) View.GONE else View.VISIBLE
+        applyPrefs()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -148,18 +182,18 @@ class IslandService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.TOP or Gravity.START
             y = dp(Prefs.islandY.value.toFloat()).toInt()
             if (Build.VERSION.SDK_INT >= 28) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
-        val view = IslandView(this) { w, h ->
+        val view = IslandView(this) { w, h, left ->
             params.width = w
             params.height = h
+            params.x = left
             island?.let { v -> try { manager.updateViewLayout(v, params) } catch (_: Exception) {} }
         }
-        view.idleWidth = dp(Prefs.islandWidth.value.toFloat())
         view.setOnTouchListener { _, e ->
             if (e.action == MotionEvent.ACTION_UP) view.show(IslandView.Mode.INFO, batteryLevel())
             true
@@ -168,6 +202,7 @@ class IslandService : Service() {
             manager.addView(view, params)
             island = view
             lp = params
+            place(params, view)
         } catch (_: Exception) {
             stopSelf()
         }
@@ -184,13 +219,15 @@ class IslandService : Service() {
 
 /** The pill itself. Width and height spring between states, like the iPhone. */
 @SuppressLint("ViewConstructor")
-class IslandView(context: Context, private val onSize: (Int, Int) -> Unit) : View(context) {
+class IslandView(context: Context, private val onSize: (Int, Int, Int) -> Unit) : View(context) {
     enum class Mode { IDLE, CHARGING, UNPLUGGED, LOW, INFO }
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
 
     var idleWidth = dp(118f)
-    private val idleHeight = dp(34f)
+    var idleHeight = dp(34f)
+    var centerX = 0f
+    var screenWidth = 0
     private var mode = Mode.IDLE
     private var level = 0
     private var curW = idleWidth
@@ -209,10 +246,17 @@ class IslandView(context: Context, private val onSize: (Int, Int) -> Unit) : Vie
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
+    private fun leftFor(w: Float): Int {
+        val sw = if (screenWidth > 0) screenWidth else resources.displayMetrics.widthPixels
+        val cx = if (centerX > 0f) centerX else sw / 2f
+        return (cx - w / 2).toInt().coerceIn(0, (sw - w.toInt()).coerceAtLeast(0))
+    }
+
     fun relayout() {
         if (mode == Mode.IDLE) {
             curW = idleWidth
-            onSize(curW.toInt(), curH.toInt())
+            curH = idleHeight
+            onSize(curW.toInt(), curH.toInt(), leftFor(curW))
             invalidate()
         }
     }
@@ -226,7 +270,7 @@ class IslandView(context: Context, private val onSize: (Int, Int) -> Unit) : Vie
 
     private fun target(m: Mode): Pair<Float, Float> = when (m) {
         Mode.IDLE -> idleWidth to idleHeight
-        Mode.CHARGING, Mode.UNPLUGGED, Mode.LOW -> dp(250f) to dp(38f)
+        Mode.CHARGING, Mode.UNPLUGGED, Mode.LOW -> dp(250f) to maxOf(dp(38f), idleHeight)
         Mode.INFO -> dp(300f) to dp(76f)
     }
 
@@ -247,7 +291,7 @@ class IslandView(context: Context, private val onSize: (Int, Int) -> Unit) : Vie
                 curH = sh + (th - sh) * t
                 contentAlpha = (sa + (ta - sa) * t.coerceIn(0f, 1f)).coerceIn(0f, 1f)
                 fill = if (mode == Mode.CHARGING) (level / 100f) * t.coerceIn(0f, 1f) else level / 100f
-                onSize(curW.toInt().coerceAtLeast(1), curH.toInt().coerceAtLeast(1))
+                onSize(curW.toInt().coerceAtLeast(1), curH.toInt().coerceAtLeast(1), leftFor(curW))
                 invalidate()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {

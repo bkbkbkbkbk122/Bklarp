@@ -24,6 +24,7 @@ The app connects to the internet only for these features:
 - **Speed test**: downloads and uploads test data to Cloudflare (speed.cloudflare.com), which may see your IP address.
 - **Link Checker "Expand short link"**: only when you tap it, the app contacts that link to find where it goes.
 - **Private DNS option** (needs Shizuku): if you turn it on, your phone sends DNS lookups to the provider shown (Quad9 or AdGuard) under that provider's privacy policy. You can turn it off any time.
+- **TikTok saver** (GitHub version only): when you share or paste a TikTok link, the link is sent to tikwm.com, a public download service, to get the video and song files. tikwm.com may see your IP address and the link. Files are saved only on your phone.
 - **QR scanner**: uses Google Play services' code scanner, which processes the camera image on your device. See Google's privacy policy.
 
 No personal data is sent to the developer.
@@ -41,7 +42,9 @@ No personal data is sent to the developer.
 | Request delete packages | Let you uninstall a harmful app (Android asks you to confirm) |
 | Foreground service | Keep the floating FPS meter running while you play |
 
-Shizuku is optional. If you set it up, the app uses it only to run the tools you tap.
+Shizuku is optional. If you set it up, the app uses it only to run the tools you tap, including taps and swipes from the Auto Clicker and macros you create.
+
+**Heros Space** uses Android's work profile. Heros manages only that space and can't see or control your main apps or data through it.
 
 ## 4. Data sharing and selling
 

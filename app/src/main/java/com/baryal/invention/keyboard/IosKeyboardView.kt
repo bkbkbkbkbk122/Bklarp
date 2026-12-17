@@ -94,7 +94,7 @@ class IosKeyboardView(context: Context) : View(context) {
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
 
-    private val barH = dp(44f)
+    private val barH = dp(46f)
     private val topPad = dp(4f)
     private val keyH = dp(42f)
     private val rowGap = dp(12f)
@@ -341,13 +341,13 @@ class IosKeyboardView(context: Context) : View(context) {
     /** iPhone key preview: rounded head joined to the key by a curved neck. */
     private fun drawBalloon(canvas: Canvas, kr: KeyRect) {
         val r = kr.rect
-        val headW = r.width() + dp(24f)
-        val headH = keyH + dp(10f)
+        val headW = r.width() + dp(22f)
+        val headH = keyH + dp(4f)
         var left = r.centerX() - headW / 2
         left = max(dp(1f), min(left, width - dp(1f) - headW))
-        val headTop = r.top - headH - dp(8f)
+        val headTop = (r.top - headH - dp(4f)).coerceAtLeast(0f)
         val headBottom = headTop + headH
-        val neck = dp(12f)
+        val neck = dp(10f)
 
         fun shape(dy: Float) {
             path.reset()
