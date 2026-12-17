@@ -33,6 +33,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
@@ -294,6 +298,26 @@ private fun AppActionsDialog(a: AppEntry, ready: Boolean, onDismiss: () -> Unit,
             if (Build.VERSION.SDK_INT >= 33) {
                 add(AppAction("Game mode: performance", Icons.Rounded.SportsEsports, IOS.Pink) { shell("cmd game mode performance ${a.pkg}", "Performance mode set", refresh = false) })
             }
+            add(AppAction("Never kill in background (battery whitelist)", Icons.Rounded.BatteryChargingFull, IOS.Green) {
+                shell("dumpsys deviceidle whitelist +${a.pkg}", "Android won't put this app to sleep now", refresh = false)
+            })
+            add(AppAction("Allow battery saving again", Icons.Rounded.BatterySaver, IOS.Orange) {
+                shell("dumpsys deviceidle whitelist -${a.pkg}", "Back to normal battery rules", refresh = false)
+            })
+            if (Build.VERSION.SDK_INT >= 33) {
+                add(AppAction("Turn off notifications", Icons.Rounded.NotificationsOff, IOS.Red) {
+                    shell("pm revoke ${a.pkg} android.permission.POST_NOTIFICATIONS", "Notifications off", refresh = false)
+                })
+            }
+            add(AppAction("Grant every permission it asks for", Icons.Rounded.VerifiedUser, IOS.Indigo) {
+                @Suppress("DEPRECATION")
+                val perms = try { ctx.packageManager.getPackageInfo(a.pkg, PackageManager.GET_PERMISSIONS).requestedPermissions?.toList().orEmpty() } catch (_: Exception) { emptyList() }
+                val runtime = perms.filter { p ->
+                    try { (ctx.packageManager.getPermissionInfo(p, 0).protectionLevel and android.content.pm.PermissionInfo.PROTECTION_MASK_BASE) == android.content.pm.PermissionInfo.PROTECTION_DANGEROUS } catch (_: Exception) { false }
+                }
+                if (runtime.isEmpty()) Toast.makeText(ctx, "It doesn't ask for any", Toast.LENGTH_SHORT).show()
+                else shell(runtime.joinToString("; ") { "pm grant ${a.pkg} $it 2>/dev/null" } + "; echo done", "Granted ${runtime.size} permission(s)", refresh = false)
+            })
             add(AppAction("Grant WRITE_SECURE_SETTINGS", Icons.Rounded.LockOpen, IOS.Blue) {
                 shell("pm grant ${a.pkg} android.permission.WRITE_SECURE_SETTINGS", "Granted", refresh = false)
             })

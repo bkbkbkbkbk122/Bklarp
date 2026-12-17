@@ -13,7 +13,6 @@ import android.os.Environment
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
-import com.baryal.invention.keyboard.IosKeyboardService
 
 object Perms {
     fun hasAllFiles(context: Context): Boolean =
@@ -41,19 +40,6 @@ object Perms {
             Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-    }
-
-    fun keyboardId(context: Context): String =
-        ComponentName(context, IosKeyboardService::class.java).flattenToShortString()
-
-    fun isKeyboardEnabled(context: Context): Boolean {
-        val imm = context.getSystemService(InputMethodManager::class.java) ?: return false
-        return imm.enabledInputMethodList.any { it.packageName == context.packageName }
-    }
-
-    fun isKeyboardDefault(context: Context): Boolean {
-        val current = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: return false
-        return current.startsWith(context.packageName + "/")
     }
 
     fun openUrl(context: Context, url: String) {

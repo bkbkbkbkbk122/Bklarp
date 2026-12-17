@@ -40,7 +40,7 @@ val Inter = FontFamily(
 )
 
 val AppFonts = listOf(
-    AppFont("Inter (iOS-like)", Inter),
+    AppFont("Inter", Inter),
     AppFont("System", FontFamily.Default),
     AppFont("Clean Sans", FontFamily.SansSerif),
     AppFont("Serif", FontFamily.Serif),

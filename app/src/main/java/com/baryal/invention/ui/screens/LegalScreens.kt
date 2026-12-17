@@ -186,7 +186,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
                             Point(Icons.Rounded.GppGood, IOS.Green, "Virus scanner", "Daily scans, Install Guard, link checker"),
                             Point(Icons.Rounded.Speed, IOS.Pink, "Performance", "Real FPS meter, game booster, device stats"),
                             Point(Icons.Rounded.Usb, IOS.Orange, "Shizuku tools", "App freezer, terminal, system toggles, no root"),
-                            Point(Icons.Rounded.Widgets, IOS.Purple, "Everyday tools", "QR, screen time, cleaner, keyboard, code editor"),
+                            Point(Icons.Rounded.Widgets, IOS.Purple, "Everyday tools", "QR, screen time, cleaner, auto clicker, code editor"),
                         ).forEach { PointRow(it) }
                     }
                     1 -> {

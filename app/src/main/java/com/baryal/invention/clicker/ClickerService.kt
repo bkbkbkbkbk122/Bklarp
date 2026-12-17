@@ -236,6 +236,10 @@ class ClickerService : Service() {
         }
     }
 
+    /**
+     * Runs the taps inside one background shell loop (much faster than one command per tap).
+     * At 0 ms, several loops run side by side for the highest speed your phone allows.
+     */
     private fun startClicking() {
         if (!Shell.isReady) {
             Toast.makeText(this, "The auto clicker needs Shizuku. Open Heros → Tools → Shizuku", Toast.LENGTH_LONG).show()
@@ -245,25 +249,32 @@ class ClickerService : Service() {
         if (pts.isEmpty()) return
         setTargetsTouchable(false)
         playBtn?.text = "■"
-        val interval = Prefs.clickInterval.value.toLong().coerceAtLeast(50)
+        val interval = Prefs.clickInterval.value.coerceAtLeast(0)
         val limit = Prefs.clickRepeat.value
+        val pause = if (interval > 0) "; sleep " + String.format(java.util.Locale.US, "%.3f", interval / 1000.0) else ""
+        val taps = pts.joinToString("; ") { (x, y) -> "input tap $x $y$pause" }
+        val body = if (limit == 0) "while true; do $taps; done" else "i=0; while [ \$i -lt $limit ]; do $taps; i=\$((i+1)); done"
+        val lanes = if (interval == 0 && limit == 0) 3 else 1
+        val launch = (1..lanes).joinToString(" ") { "sh -c ${com.baryal.invention.core.ShellCmd.q(body)} herosclick >/dev/null 2>&1 &" }
         job = scope.launch {
-            var rounds = 0
-            while (isActive && (limit == 0 || rounds < limit)) {
-                for ((x, y) in pts) {
-                    if (!isActive) break
-                    Shell.exec("input tap $x $y")
-                    delay(interval)
-                }
-                rounds++
+            Shell.exec("pkill -f '[h]erosclick'; $launch")
+            delay(1500)
+            // watch the loop; when it finishes (or is killed) reset the button
+            while (isActive) {
+                val alive = Shell.exec("pgrep -f '[h]erosclick'").orEmpty().isNotBlank()
+                if (!alive) break
+                delay(1000)
             }
-            stopClicking()
+            playBtn?.text = "▶"
+            setTargetsTouchable(true)
+            job = null
         }
     }
 
     private fun stopClicking() {
         job?.cancel()
         job = null
+        scope.launch { Shell.exec("pkill -f '[h]erosclick'") }
         playBtn?.text = "▶"
         setTargetsTouchable(true)
     }
@@ -345,6 +356,7 @@ class ClickerService : Service() {
 
     override fun onDestroy() {
         job?.cancel()
+        Thread { Shell.execBlocking("pkill -f '[h]erosclick'") }.start()
         scope.cancel()
         val m = wm
         listOfNotNull(panel, picker).forEach { v -> try { m?.removeView(v) } catch (_: Exception) {} }

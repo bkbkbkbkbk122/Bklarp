@@ -139,11 +139,8 @@ fun TikTokScreen() {
     val auto by Prefs.ttAuto.flow.collectAsState()
     val playMode by Prefs.ttPlayMode.flow.collectAsState()
     val export by Prefs.ttExport.flow.collectAsState()
-    var filter by remember { mutableIntStateOf(0) }
     var link by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
-    var fullPlayer by remember { mutableStateOf(false) }
-    var photo by remember { mutableStateOf<SavedItem?>(null) }
     val controller = rememberController()
 
     var nowTitle by remember { mutableStateOf<String?>(null) }
@@ -189,34 +186,32 @@ fun TikTokScreen() {
         applyMode(Prefs.ttPlayMode.value)
         c.prepare()
         c.play()
-        if (start.kind == SaveKind.VIDEO) fullPlayer = true
     }
 
-    fun saveLink(video: Boolean, song: Boolean) {
+    fun saveLink() {
         val l = TikTok.findLink(link) ?: link.trim()
         if (!l.contains("tiktok.com")) {
             Toast.makeText(ctx, "Paste a TikTok link", Toast.LENGTH_SHORT).show(); return
         }
-        SaveWorker.enqueue(ctx, l, video, song)
+        SaveWorker.enqueue(ctx, l, video = false, song = true)
         Toast.makeText(ctx, "Saving… you'll get a notification", Toast.LENGTH_SHORT).show()
         link = ""
     }
 
-    val kinds = listOf(SaveKind.VIDEO, SaveKind.SONG, SaveKind.PHOTO)
-    val shown = items.filter { it.kind == kinds[filter] }
+    val shown = items.filter { it.kind == SaveKind.SONG }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = ScreenPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { LargeTitle("TikTok", "Save videos and songs") }
+        item { LargeTitle("TikTok Songs", "Save the song from any TikTok") }
 
         nowTitle?.let { t ->
             item {
                 GlassCard(Modifier.fillMaxWidth(), tint = IOS.Pink, contentPadding = 12.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).clickable { fullPlayer = true }) {
+                        Column(Modifier.weight(1f)) {
                             Text("Now playing", color = g.subtext, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             Text(t, color = g.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (nowArtist.isNotBlank()) Text(nowArtist, color = g.subtext, fontSize = 12.sp, maxLines = 1)
@@ -238,8 +233,8 @@ fun TikTokScreen() {
 
         item {
             GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-                Text("Save from TikTok", color = g.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text("In TikTok tap Share, then choose Heros. Or paste a link here.", color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp)
+                Text("Save a song", color = g.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("In TikTok tap Share, then choose Heros. Or paste a TikTok link here.", color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(12.dp))
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(g.chip).padding(start = 12.dp),
@@ -259,18 +254,14 @@ fun TikTokScreen() {
                     }) { Icon(Icons.Rounded.ContentPaste, "Paste", tint = g.subtext) }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton("Video", icon = Icons.Rounded.Movie, modifier = Modifier.weight(1f)) { saveLink(true, false) }
-                    GlassButton("Song", icon = Icons.Rounded.LibraryMusic, color = IOS.Pink, modifier = Modifier.weight(1f)) { saveLink(false, true) }
-                    GlassButton("Both", filled = false, modifier = Modifier.weight(1f)) { saveLink(true, true) }
-                }
+                GlassButton("Save song", icon = Icons.Rounded.LibraryMusic, color = IOS.Pink, modifier = Modifier.fillMaxWidth()) { saveLink() }
             }
         }
 
         item {
             SectionLabel("When I share to Heros")
             GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                Segmented(listOf("Ask me", "Video", "Song", "Both"), auto, { Prefs.ttAuto.value = it })
+                Segmented(listOf("Ask me", "Save right away"), if (auto == 0) 0 else 1, { Prefs.ttAuto.value = it })
                 Text(
                     if (auto == 0) "A small sheet pops up over TikTok so you can pick." else "Saves right away and you stay in TikTok.",
                     color = g.subtext, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
@@ -279,22 +270,17 @@ fun TikTokScreen() {
                 Spacer(Modifier.height(6.dp))
                 Segmented(listOf("Loop one", "Auto-play next"), playMode, { Prefs.ttPlayMode.value = it; applyMode(it) })
                 Spacer(Modifier.height(6.dp))
-                SettingRow(Icons.Rounded.Share, IOS.Green, "Also add to Gallery & Music", "Copies to Movies/Heros and Music/Heros") {
+                SettingRow(Icons.Rounded.Share, IOS.Green, "Also add to my music app", "Copies songs to Music/Heros") {
                     IosSwitch(export, { Prefs.ttExport.value = it })
                 }
             }
         }
 
-        item {
-            Segmented(
-                listOf("Videos", "Songs", "Photos").mapIndexed { i, s -> val n = items.count { it.kind == kinds[i] }; if (n > 0) "$s $n" else s },
-                filter, { filter = it },
-            )
-        }
+        item { SectionLabel("Your songs (${shown.size})") }
         if (shown.isEmpty()) {
             item {
                 Text(
-                    "Nothing saved yet. Share a TikTok to Heros to start.",
+                    "No songs yet. Share a TikTok to Heros to save its song.",
                     color = g.subtext, fontSize = 14.sp, modifier = Modifier.padding(12.dp),
                 )
             }
@@ -305,7 +291,7 @@ fun TikTokScreen() {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(g.fillBottom)
-                    .clickable { if (s.kind == SaveKind.PHOTO) photo = s else play(shown, s) }
+                    .clickable { play(shown, s) }
                     .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -325,40 +311,11 @@ fun TikTokScreen() {
         }
         item {
             Text(
-                "Downloads use tikwm.com, a public TikTok download service. Save only what you have the right to keep.",
+                "Songs are fetched through tikwm.com, a public TikTok download service. Save songs for personal listening only.",
                 color = g.subtext, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp),
             )
         }
     }
 
-    if (fullPlayer && controller != null) {
-        Dialog(onDismissRequest = { fullPlayer = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                AndroidView(
-                    factory = { c -> PlayerView(c).apply { player = controller; setShowNextButton(true); setShowPreviousButton(true); keepScreenOn = true } },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Row(Modifier.statusBarsPadding().padding(8.dp)) {
-                    IconButton(onClick = { fullPlayer = false }) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = {
-                        val m = if (Prefs.ttPlayMode.value == 0) 1 else 0
-                        Prefs.ttPlayMode.value = m
-                        applyMode(m)
-                        Toast.makeText(ctx, if (m == 0) "Loop one" else "Auto-play next", Toast.LENGTH_SHORT).show()
-                    }) { Icon(if (playMode == 0) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Mode", tint = Color.White) }
-                }
-            }
-        }
-    }
-    photo?.let { p ->
-        Dialog(onDismissRequest = { photo = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black).clickable { photo = null }, contentAlignment = Alignment.Center) {
-                val bmp = remember(p.path) { BitmapFactory.decodeFile(p.path)?.asImageBitmap() }
-                if (bmp != null) Image(bmp, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().navigationBarsPadding())
-                Icon(Icons.Rounded.OpenInFull, null, tint = Color.Transparent)
-            }
-        }
-    }
     confirm?.let { c -> ConfirmDialog(c) { confirm = null } }
 }

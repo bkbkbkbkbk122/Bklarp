@@ -69,7 +69,6 @@ base64 -w 0 upload.jks > upload.b64
 > • Screen Time
 > • Storage Cleaner
 > • Speed test
-> • iPhone-style keyboard
 > • Fancy text fonts
 > • Code editor with JavaScript and HTML preview
 > • Hardware test: screen, touch, flashlight, sensors, bubble level

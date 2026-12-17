@@ -14,7 +14,6 @@ To do its job, the app reads some information. All of it stays on your device an
 - **App usage time.** If you allow "Usage access", Screen Time reads how long you used each app. This is shown only to you.
 - **Device information.** Device Info, Performance and Security Checkup read details such as model, Android version, battery, memory, CPU and security settings.
 - **Text you type or paste** into the Code editor, Text Changer, Link Checker or QR generator stays on your device.
-- **Keyboard.** The optional Heros Keyboard does not store, log or send anything you type. It has no internet code and no dictionary that learns from you.
 
 ## 2. Network connections
 

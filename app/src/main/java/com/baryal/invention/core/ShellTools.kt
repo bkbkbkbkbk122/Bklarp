@@ -32,6 +32,26 @@ data class ShellToggle(
     val off: String,
 )
 
+/** One-tap removal lists for common pre-installed extras (restorable from App Manager → Removed). */
+object DebloatPresets {
+    data class Preset(val name: String, val desc: String, val packages: List<String>)
+
+    val all = listOf(
+        Preset("Facebook leftovers", "Hidden Facebook services that come pre-installed on many phones", listOf(
+            "com.facebook.appmanager", "com.facebook.services", "com.facebook.system",
+        )),
+        Preset("Samsung extras", "Samsung Free, Global Goals, AR Zone and AR Doodle", listOf(
+            "com.samsung.android.app.spage", "com.samsung.sree", "com.samsung.android.arzone", "com.samsung.android.ardrawing",
+        )),
+        Preset("Xiaomi ads & analytics", "MIUI system ads and usage analytics", listOf(
+            "com.miui.msa.global", "com.miui.analytics",
+        )),
+        Preset("Microsoft preloads", "LinkedIn and Office stubs some phones ship with", listOf(
+            "com.linkedin.android", "com.microsoft.appmanager",
+        )),
+    )
+}
+
 object ShellToggles {
     private fun setting(ns: String, name: String, onValue: String = "1", offValue: String = "0") =
         Triple("settings get $ns $name", "settings put $ns $name $onValue", "settings put $ns $name $offValue")
@@ -98,6 +118,7 @@ object ShellToggles {
             "setprop debug.hwui.force_dark true", "setprop debug.hwui.force_dark false",
         ),
         simple("rotate", "Auto-rotate", "Rotate the screen with the phone", "system", "accelerometer_rotation"),
+        simple("batterypct", "Battery percentage", "Show the battery % in the status bar", "system", "status_bar_show_battery_percent"),
         ShellToggle(
             "headsup", "Pop-up notifications", "Banners that drop down from the top",
             "settings get global heads_up_notifications_enabled", { it.trim() != "0" },
@@ -116,7 +137,7 @@ object ShellToggles {
     val groups: List<Pair<String, List<String>>> = listOf(
         "Network" to listOf("adblock", "wifi", "bluetooth", "data", "airplane"),
         "Power" to listOf("saver", "awake"),
-        "Display & system" to listOf("dark", "rotate", "headsup"),
+        "Display & system" to listOf("batterypct", "dark", "rotate", "headsup"),
         "Developer" to listOf("taps", "pointer", "bounds"),
     )
 

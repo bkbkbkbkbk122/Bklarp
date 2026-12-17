@@ -103,9 +103,12 @@ fun ClickerScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
             GlassCard(Modifier.fillMaxWidth()) {
                 SettingRow(Icons.Rounded.TouchApp, IOS.Blue, "Floating auto clicker", "Drag the numbered circles onto what you want tapped") {}
                 Spacer(Modifier.height(8.dp))
-                Text("Speed: every ${interval.roundToInt()} ms (${"%.1f".format(1000f / interval)} taps/sec)", color = g.subtext, fontSize = 13.sp)
+                Text(
+                    if (interval.roundToInt() == 0) "Speed: 0 ms (turbo, as fast as your phone can tap)" else "Speed: a tap every ${interval.roundToInt()} ms",
+                    color = g.subtext, fontSize = 13.sp,
+                )
                 Slider(
-                    value = interval, onValueChange = { interval = it }, valueRange = 100f..3000f,
+                    value = interval, onValueChange = { interval = if (it < 20f) 0f else it }, valueRange = 0f..2000f,
                     onValueChangeFinished = { Prefs.clickInterval.value = interval.roundToInt() },
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = IOS.Blue, inactiveTrackColor = g.chip),
                 )
@@ -114,6 +117,20 @@ fun ClickerScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
                 val counts = listOf(0, 10, 50, 100, 500)
                 Segmented(counts.map { if (it == 0) "Never" else "$it" }, counts.indexOf(repeat).coerceAtLeast(0), { Prefs.clickRepeat.value = counts[it] })
                 Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0, 50, 100, 500, 1000).forEach { v ->
+                        Text(
+                            if (v == 0) "0 ms" else "$v",
+                            color = if (interval.roundToInt() == v) androidx.compose.ui.graphics.Color.White else g.text,
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clip(RoundedCornerShape(50))
+                                .background(if (interval.roundToInt() == v) IOS.Blue else g.chip)
+                                .clickable { interval = v.toFloat(); Prefs.clickInterval.value = v }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GlassButton(if (running) "Showing" else "Show clicker", icon = Icons.Rounded.PlayArrow, enabled = !running) {
                         if (needs()) {
@@ -124,7 +141,7 @@ fun ClickerScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
                     if (running) GlassButton("Close", filled = false) { ClickerService.stop(ctx) }
                 }
                 Text(
-                    "▶ starts, ■ stops, + adds a point, − removes one. Points are tapped in order. Shizuku can send about 3 to 8 taps a second depending on your phone.",
+                    "▶ starts, ■ stops, + adds a point, − removes one, drag ⠿ to move the panel. Points are tapped in order. At 0 ms it taps as fast as Android allows, usually 10 to 30 taps a second depending on your phone.",
                     color = g.subtext, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp),
                 )
             }

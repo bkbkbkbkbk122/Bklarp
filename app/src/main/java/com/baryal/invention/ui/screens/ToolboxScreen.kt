@@ -11,6 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BatterySaver
@@ -75,7 +81,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
+private val timeouts = listOf(30_000 to "30s", 60_000 to "1m", 300_000 to "5m", 600_000 to "10m", 2_147_483_647 to "Never")
+
 private fun toggleIcon(key: String): Pair<ImageVector, Color> = when (key) {
+    "batterypct" -> Icons.Rounded.BatteryFull to IOS.Green
     "adblock" -> Icons.Rounded.Block to IOS.Red
     "wifi" -> Icons.Rounded.Wifi to IOS.Blue
     "bluetooth" -> Icons.Rounded.Bluetooth to IOS.Blue
@@ -266,6 +275,123 @@ fun ShizukuToolboxScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
                 }
                 SettingRow(Icons.Rounded.DeveloperBoard, IOS.Purple, "Running processes", "See what's using your CPU right now") {
                     GlassButton("View", filled = false, enabled = ready) { runCmd("top -b -n 1 -m 25", show = "Top processes") }
+                }
+            }
+        }
+
+        item {
+            var recording by remember { mutableStateOf(false) }
+            var refreshOverlay by remember { mutableStateOf(false) }
+            var timeout by remember { mutableIntStateOf(-1) }
+            LaunchedEffect(ready) {
+                if (ready) {
+                    recording = Shell.exec("pgrep screenrecord").orEmpty().isNotBlank()
+                    val t = Shell.exec("settings get system screen_off_timeout")?.trim()?.toLongOrNull() ?: 0L
+                    timeout = timeouts.indexOfFirst { it.first.toLong() >= t }.let { if (it < 0) timeouts.lastIndex else it }
+                }
+            }
+            SectionLabel("Screen")
+            GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                SettingRow(Icons.Rounded.Screenshot, IOS.Blue, "Screenshot in 3 seconds", "Saved to Pictures/Heros") {
+                    GlassButton("Take", filled = false, enabled = ready) {
+                        scope.launch {
+                            (ctx as? android.app.Activity)?.moveTaskToBack(true)
+                            kotlinx.coroutines.delay(3000)
+                            val path = "/sdcard/Pictures/Heros/Screenshot_${System.currentTimeMillis()}.png"
+                            Shell.exec("mkdir -p /sdcard/Pictures/Heros && screencap -p $path")
+                            android.media.MediaScannerConnection.scanFile(ctx, arrayOf(path), null, null)
+                            Toast.makeText(ctx, "Screenshot saved", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                SettingRow(Icons.Rounded.Videocam, IOS.Red, "Screen recorder", if (recording) "Recording… tap Stop to save" else "Up to 3 minutes, saved to Movies/Heros (no sound)") {
+                    GlassButton(if (recording) "Stop" else "Record", color = IOS.Red, filled = recording, enabled = ready) {
+                        scope.launch {
+                            if (recording) {
+                                Shell.exec("pkill -INT screenrecord")
+                                kotlinx.coroutines.delay(1200)
+                                Shell.exec("ls -t /sdcard/Movies/Heros/*.mp4 2>/dev/null | head -1")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                                    android.media.MediaScannerConnection.scanFile(ctx, arrayOf(it), null, null)
+                                }
+                                recording = false
+                                Toast.makeText(ctx, "Recording saved to Movies/Heros", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Shell.exec("mkdir -p /sdcard/Movies/Heros && (screenrecord --time-limit 180 /sdcard/Movies/Heros/Recording_${System.currentTimeMillis()}.mp4 >/dev/null 2>&1 &)")
+                                recording = true
+                                (ctx as? android.app.Activity)?.moveTaskToBack(true)
+                            }
+                        }
+                    }
+                }
+                SettingRow(Icons.Rounded.Lock, IOS.Indigo, "Lock screen now", "Turns the screen off like the power button") {
+                    GlassButton("Lock", filled = false, enabled = ready) { runCmd("input keyevent 223") }
+                }
+                SettingRow(Icons.Rounded.Speed, IOS.Green, "Refresh rate on screen", "Shows the live Hz in the corner (developer overlay)") {
+                    IosSwitch(refreshOverlay, { on ->
+                        refreshOverlay = on
+                        runCmd("service call SurfaceFlinger 1034 i32 ${if (on) 1 else 0}")
+                    }, enabled = ready)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("Screen timeout", color = g.subtext, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                com.baryal.invention.ui.components.Segmented(timeouts.map { it.second }, timeout.coerceAtLeast(0), { i ->
+                    if (!ready) return@Segmented
+                    timeout = i
+                    runCmd("settings put system screen_off_timeout ${timeouts[i].first}", "Screen timeout: ${timeouts[i].second}")
+                })
+            }
+        }
+
+        item {
+            var phys by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+            LaunchedEffect(ready) {
+                if (ready) {
+                    val out = Shell.exec("wm size").orEmpty()
+                    Regex("Physical size: (\\d+)x(\\d+)").find(out)?.let { m -> phys = m.groupValues[1].toInt() to m.groupValues[2].toInt() }
+                }
+            }
+            SectionLabel("Game resolution")
+            GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                SettingRow(Icons.Rounded.AspectRatio, IOS.Orange, "Render resolution", phys?.let { "Native ${it.first}×${it.second}. Lower = more FPS and less heat in games" } ?: "Connect Shizuku to change") {}
+                val p = phys
+                if (p != null && physicalDpi > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1080, 900, 720).filter { it < p.first }.forEach { w ->
+                            GlassButton("${w}p", filled = false) {
+                                val scale = w.toFloat() / p.first
+                                val h = (p.second * scale).roundToInt()
+                                val d = (physicalDpi * scale).roundToInt()
+                                confirm = Confirm(
+                                    "Switch to ${w}p?",
+                                    "Everything gets slightly less sharp but games run faster and cooler. Tap Native here any time to undo. If the screen looks wrong, restarting the phone does NOT undo it, so come back here.",
+                                    "Switch", danger = false,
+                                ) { runCmd("wm size ${w}x$h; wm density $d", "Now ${w}p") }
+                            }
+                        }
+                        GlassButton("Native", color = IOS.Orange) { runCmd("wm size reset; wm density reset", "Back to native") }
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionLabel("Debloat")
+            GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                com.baryal.invention.core.DebloatPresets.all.forEach { preset ->
+                    val installed = remember(preset) {
+                        preset.packages.filter { pkg -> try { ctx.packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false } }
+                    }
+                    SettingRow(Icons.Rounded.DeleteSweep, IOS.Red, preset.name, if (installed.isEmpty()) "Not on this phone" else "${preset.desc} (${installed.size} found)") {
+                        if (installed.isNotEmpty()) GlassButton("Remove", filled = false, enabled = ready) {
+                            confirm = Confirm(
+                                "Remove ${preset.name}?",
+                                "Removes ${installed.size} pre-installed package(s) for your user: ${installed.joinToString()}.\n\nYou can restore them any time in App Manager → Removed.",
+                                "Remove",
+                            ) { runCmd(installed.joinToString("; ") { "pm uninstall -k --user 0 $it" }, "Removed ${installed.size} package(s)") }
+                        }
+                    }
                 }
             }
         }

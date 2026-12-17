@@ -74,14 +74,11 @@ class ShareActivity : ComponentActivity() {
             finish()
             return
         }
-        when (Prefs.ttAuto.value) {
-            1, 2, 3 -> {
-                val m = Prefs.ttAuto.value
-                SaveWorker.enqueue(this, tiktok, video = m == 1 || m == 3, song = m == 2 || m == 3)
-                Toast.makeText(this, "Saving to Heros…", Toast.LENGTH_SHORT).show()
-                finish()
-                return
-            }
+        if (Prefs.ttAuto.value != 0) {
+            SaveWorker.enqueue(this, tiktok, video = false, song = true)
+            Toast.makeText(this, "Saving song to Heros…", Toast.LENGTH_SHORT).show()
+            finish()
+            return
         }
         setContent {
             BaryalTheme {
@@ -112,10 +109,10 @@ private fun SaveSheet(link: String, onDone: () -> Unit) {
         }
     }
 
-    fun save(video: Boolean, song: Boolean) {
-        if (always) Prefs.ttAuto.value = when { video && song -> 3; song -> 2; else -> 1 }
-        SaveWorker.enqueue(ctx, link, video, song)
-        Toast.makeText(ctx, "Saving to Heros…", Toast.LENGTH_SHORT).show()
+    fun saveSong() {
+        if (always) Prefs.ttAuto.value = 1
+        SaveWorker.enqueue(ctx, link, video = false, song = true)
+        Toast.makeText(ctx, "Saving song to Heros…", Toast.LENGTH_SHORT).show()
         onDone()
     }
 
@@ -137,7 +134,7 @@ private fun SaveSheet(link: String, onDone: () -> Unit) {
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(50)).background(g.chip))
             Spacer(Modifier.height(16.dp))
-            Text("Save with Heros", color = g.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("Save song with Heros", color = g.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(14.dp))
             val p = post
             when {
@@ -156,13 +153,11 @@ private fun SaveSheet(link: String, onDone: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(18.dp))
-                    val isPhotos = p.images.isNotEmpty()
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GlassButton(if (isPhotos) "Photos" else "Video", icon = if (isPhotos) Icons.Rounded.Collections else Icons.Rounded.Movie, modifier = Modifier.weight(1f)) { save(true, false) }
-                        GlassButton("Song", icon = Icons.Rounded.LibraryMusic, color = IOS.Pink, modifier = Modifier.weight(1f), enabled = p.music != null) { save(false, true) }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    GlassButton("Both", filled = false, modifier = Modifier.fillMaxWidth(), enabled = p.music != null) { save(true, true) }
+                    GlassButton(
+                        if (p.music != null) "Save song" else "No song in this post",
+                        icon = Icons.Rounded.LibraryMusic, color = IOS.Pink,
+                        modifier = Modifier.fillMaxWidth(), enabled = p.music != null,
+                    ) { saveSong() }
                     Spacer(Modifier.height(12.dp))
                     Row(
                         Modifier.clip(RoundedCornerShape(10.dp)).clickable { always = !always }.padding(4.dp),
@@ -170,13 +165,13 @@ private fun SaveSheet(link: String, onDone: () -> Unit) {
                     ) {
                         Icon(if (always) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank, null, tint = if (always) IOS.Blue else g.subtext)
                         Spacer(Modifier.width(8.dp))
-                        Text("Always do this and skip this sheet", color = g.text, fontSize = 14.sp)
+                        Text("Always save songs without asking", color = g.text, fontSize = 14.sp)
                     }
                 }
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "Only save videos you have the right to keep, and respect creators.",
+                "Save songs for personal listening only, and respect artists and creators.",
                 color = g.subtext, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp),
             )
         }

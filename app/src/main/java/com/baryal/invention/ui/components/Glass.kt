@@ -194,7 +194,7 @@ fun IosSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boo
     )
 }
 
-/** iOS-style coloured rounded-square icon. */
+/** Coloured rounded-square icon. */
 @Composable
 fun IconBadge(icon: ImageVector, color: Color, size: Dp = 34.dp) {
     Box(
@@ -276,7 +276,7 @@ fun Chip(text: String, color: Color? = null) {
     )
 }
 
-/** iOS segmented control. */
+/** Segmented control. */
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val g = LocalGlass.current

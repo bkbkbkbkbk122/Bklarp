@@ -177,7 +177,6 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
             ToolPage.CODE -> CodeScreen(back)
             ToolPage.CLICKER -> ClickerScreen(back, onPage)
             ToolPage.SPACE -> SpaceScreen(back, onPage)
-            ToolPage.IPHONE -> IphoneModeScreen(back, onPage)
             ToolPage.DOC_TERMS -> LegalScreen("TERMS.md", back)
             ToolPage.DOC_PRIVACY -> LegalScreen("PRIVACY.md", back)
             ToolPage.DOC_LICENSES -> LegalScreen("LICENSES.md", back)
@@ -189,7 +188,6 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
                 when (p) {
                     ToolPage.SHIZUKU -> shizukuPage(back)
                     ToolPage.TEXT -> textPage(back)
-                    ToolPage.KEYBOARD -> keyboardPage(back)
                     ToolPage.APPEARANCE -> appearancePage(back)
                     else -> hub(onPage)
                 }
@@ -240,13 +238,11 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
             SettingRow(Icons.Rounded.TouchApp, IOS.Orange, "Auto Clicker & Macros", "Tap and swipe for you, on repeat", onClick = { onPage(ToolPage.CLICKER) }) { Arrow() }
             SettingRow(Icons.Rounded.Layers, IOS.Indigo, "Heros Space", "A separate, isolated space for apps (second accounts, risky apps)", onClick = { onPage(ToolPage.SPACE) }) { Arrow() }
             SettingRow(Icons.Rounded.Code, IOS.Green, "Code Editor", "Write and run JavaScript and HTML", onClick = { onPage(ToolPage.CODE) }) { Arrow() }
-            SettingRow(Icons.Rounded.PhoneIphone, IOS.Blue, "iPhone Mode", "Dynamic Island, iOS animations, keyboard, fonts", onClick = { onPage(ToolPage.IPHONE) }) { Arrow() }
             SettingRow(Icons.Rounded.SportsEsports, IOS.Pink, "Game Booster", "Boost and launch games in one tap", onClick = { onPage(ToolPage.GAMES) }) { Arrow() }
             SettingRow(Icons.Rounded.HourglassBottom, IOS.Indigo, "Screen Time", "How long you spend in each app", onClick = { onPage(ToolPage.SCREEN_TIME) }) { Arrow() }
             SettingRow(Icons.Rounded.QrCodeScanner, IOS.Blue, "QR Scanner & Maker", "Scan any code or make your own", onClick = { onPage(ToolPage.QR) }) { Arrow() }
             SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Storage Cleaner", "Junk, big files, old APKs", onClick = { onPage(ToolPage.CLEANER) }) { Arrow() }
             SettingRow(Icons.Rounded.NetworkCheck, IOS.Teal, "Speed Test", "Ping, download, upload", onClick = { onPage(ToolPage.NET_TEST) }) { Arrow() }
-            SettingRow(Icons.Rounded.Keyboard, IOS.Blue, "iPhone Keyboard", "iOS-style keyboard for your whole phone", onClick = { onPage(ToolPage.KEYBOARD) }) { Arrow() }
             SettingRow(Icons.Rounded.TextFields, IOS.Purple, "Text & Font Changer", "Fancy fonts, system text size", onClick = { onPage(ToolPage.TEXT) }) { Arrow() }
         }
     }
@@ -390,7 +386,6 @@ private fun LazyListScope.shizukuPage(onBack: () -> Unit) {
                 "Boost: clear background apps",
                 "Lock max refresh rate, animation speed",
                 "System-wide text size",
-                "One-tap iPhone keyboard setup",
             ).forEach {
                 Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.CheckCircle, null, tint = IOS.Green, modifier = Modifier.size(18.dp))
@@ -494,7 +489,7 @@ private fun LazyListScope.textPage(onBack: () -> Unit) {
         }
         SectionLabel("Whole-phone font")
         GlassCard(Modifier.fillMaxWidth()) {
-            SettingRow(Icons.Rounded.FormatBold, IOS.Blue, "Bold text everywhere", if (Build.VERSION.SDK_INT >= 31) "Makes every app's text heavier, like iPhone Bold Text" else "Needs Android 12 or newer") {
+            SettingRow(Icons.Rounded.FormatBold, IOS.Blue, "Bold text everywhere", if (Build.VERSION.SDK_INT >= 31) "Makes every app's text heavier" else "Needs Android 12 or newer") {
                 IosSwitch(bold, { on ->
                     bold = on
                     scope.launch { Shell.exec("settings put secure font_weight_adjustment ${if (on) 300 else 0}") }
@@ -509,8 +504,7 @@ private fun LazyListScope.textPage(onBack: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(
                 "Android doesn't let any app swap the system typeface, even with Shizuku (only root can). " +
-                    "Your phone's own settings can: Samsung → Display → Font size and style; Xiaomi, Oppo, Vivo → Themes app; Pixel → Wallpaper & style. " +
-                    "Heros itself uses Inter, the closest free font to the iPhone's.",
+                    "Your phone's own settings can: Samsung → Display → Font size and style; Xiaomi, Oppo, Vivo → Themes app; Pixel → Wallpaper & style.",
                 color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
             )
             Spacer(Modifier.height(10.dp))
@@ -540,101 +534,6 @@ private fun copy(ctx: android.content.Context, text: String) {
     val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return
     cm.setPrimaryClip(ClipData.newPlainText("text", text))
     Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show()
-}
-
-// ------------------------------------------------------------------ KEYBOARD
-private fun LazyListScope.keyboardPage(onBack: () -> Unit) {
-    item { BackHeader("iPhone Keyboard", "iOS look on your Android", onBack) }
-    item {
-        val ctx = LocalContext.current
-        val g = LocalGlass.current
-        val scope = rememberCoroutineScope()
-        val tick = rememberResumeTick()
-        val state by Shell.state.collectAsState()
-        val enabled = remember(tick) { Perms.isKeyboardEnabled(ctx) }
-        val isDefault = remember(tick) { Perms.isKeyboardDefault(ctx) }
-        GlassCard(Modifier.fillMaxWidth(), tint = if (isDefault) IOS.Green else IOS.Blue) {
-            StepRow(1, "Turn on Heros Keyboard", enabled) { Perms.openSettings(ctx, Settings.ACTION_INPUT_METHOD_SETTINGS) }
-            StepRow(2, "Switch to it", isDefault) {
-                ctx.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
-            }
-            if (state == Shell.State.READY && !isDefault) {
-                Spacer(Modifier.height(8.dp))
-                GlassButton("One-tap setup (Shizuku)", icon = Icons.Rounded.AutoAwesome, modifier = Modifier.fillMaxWidth()) {
-                    scope.launch {
-                        val id = Perms.keyboardId(ctx)
-                        Shell.exec("ime enable $id; ime set $id")
-                        Toast.makeText(ctx, "Heros Keyboard is on", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            var test by remember { mutableStateOf("") }
-            TextField(
-                value = test,
-                onValueChange = { test = it },
-                placeholder = { Text("Tap here to try it") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = g.chip, unfocusedContainerColor = g.chip,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    focusedTextColor = g.text, unfocusedTextColor = g.text,
-                ),
-            )
-        }
-    }
-    item {
-        val kbTheme by Prefs.kbTheme.flow.collectAsState()
-        val haptics by Prefs.kbHaptics.flow.collectAsState()
-        val sound by Prefs.kbSound.flow.collectAsState()
-        val autoCap by Prefs.kbAutoCap.flow.collectAsState()
-        val dbl by Prefs.kbDoubleSpace.flow.collectAsState()
-        SectionLabel("Keyboard style")
-        GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-            Segmented(listOf("Auto", "Light", "Dark"), kbTheme, { Prefs.kbTheme.value = it })
-            Spacer(Modifier.height(10.dp))
-            SettingRow(Icons.Rounded.Vibration, IOS.Pink, "Haptic feedback") { IosSwitch(haptics, { Prefs.kbHaptics.value = it }) }
-            SettingRow(Icons.Rounded.VolumeUp, IOS.Orange, "Key clicks") { IosSwitch(sound, { Prefs.kbSound.value = it }) }
-            SettingRow(Icons.Rounded.KeyboardCapslock, IOS.Blue, "Auto-capitalization") { IosSwitch(autoCap, { Prefs.kbAutoCap.value = it }) }
-            SettingRow(Icons.Rounded.TouchApp, IOS.Green, "\".\" shortcut", "Double-tap space for a period") { IosSwitch(dbl, { Prefs.kbDoubleSpace.value = it }) }
-            val sug by Prefs.kbSuggest.flow.collectAsState()
-            val ac by Prefs.kbAutoCorrect.flow.collectAsState()
-            SettingRow(Icons.Rounded.AutoAwesome, IOS.Purple, "Predictive text", "Word suggestions above the keys") { IosSwitch(sug, { Prefs.kbSuggest.value = it }) }
-            SettingRow(Icons.Rounded.Spellcheck, IOS.Teal, "Auto-correction", "Fixes dont → don't, i → I and common typos") { IosSwitch(ac, { Prefs.kbAutoCorrect.value = it }) }
-        }
-    }
-    item {
-        val g = LocalGlass.current
-        GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-            Text(
-                "Hold the space bar and slide to move the cursor, just like iPhone. Double-tap shift for caps lock, hold delete to erase fast, and slide your finger to fix a key before letting go. " +
-                    "The smiley opens emojis, the globe switches keyboards, and the arrow hides the keyboard. Nothing you type is stored or sent anywhere.",
-                color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun StepRow(n: Int, text: String, done: Boolean, onClick: () -> Unit) {
-    val g = LocalGlass.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            if (done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null,
-            tint = if (done) IOS.Green else g.subtext, modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text("$n. $text", color = g.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        if (!done) Text("Open", color = IOS.Blue, fontWeight = FontWeight.SemiBold)
-    }
 }
 
 // ------------------------------------------------------------------ APPEARANCE

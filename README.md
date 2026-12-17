@@ -1,6 +1,6 @@
 # Heros
 
-An all-in-one Android app with a liquid-glass, iOS-style look.
+An all-in-one Android app: security, performance and power tools, with a clean black design.
 
 ## Features
 
@@ -30,13 +30,12 @@ An all-in-one Android app with a liquid-glass, iOS-style look.
 - System-wide text size (with Shizuku)
 - In-app font picker
 
-**⌨️ iPhone keyboard**
-- A full keyboard that looks and feels like iOS: rounded keys, gray deck, key balloons, light/dark
-- Double-tap shift for caps lock, hold delete, slide to correct, double-space period, auto-caps
-- Top bar with Paste, quick emojis and cursor arrows
-- One-tap setup with Shizuku
 
 **🎨 Liquid-glass UI**: animated liquid background, glass cards, floating tab bar, springy animations, dark/light mode.
+
+**🎵 TikTok songs**: share any TikTok to Heros to save its song, then listen with loop or auto-play.
+
+**👆 Auto clicker & macros**: floating clicker down to 0 ms, plus recorded tap/swipe macros (Shizuku).
 
 ## Get the APK
 
