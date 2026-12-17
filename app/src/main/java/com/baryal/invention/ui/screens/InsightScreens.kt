@@ -124,7 +124,8 @@ fun InspectorScreen(onBack: () -> Unit) {
     var pickerQuery by remember { mutableStateOf("") }
     var vt by remember { mutableStateOf<String?>(null) }
     val info by produceState<Result<AppInsight.Info>?>(null, pkg) {
-        value = if (pkg == null) null else withContext(Dispatchers.IO) { runCatching { AppInsight.inspect(ctx, pkg) } }
+        val p = pkg
+        value = if (p == null) null else withContext(Dispatchers.IO) { runCatching { AppInsight.inspect(ctx, p) } }
     }
 
     if (pkg == null) {

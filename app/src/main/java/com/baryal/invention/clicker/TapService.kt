@@ -41,7 +41,7 @@ class TapService : AccessibilityService() {
 
     private suspend fun gesture(path: Path, durationMs: Long): Boolean = suspendCancellableCoroutine { cont ->
         val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtLeast(1))).build()
-        val ok = dispatchGesture(g, object : GestureResultCallback() {
+        val ok = dispatchGesture(g, object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(gestureDescription: GestureDescription?) { if (cont.isActive) cont.resume(true) }
             override fun onCancelled(gestureDescription: GestureDescription?) { if (cont.isActive) cont.resume(false) }
         }, null)
