@@ -12,6 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontWeight
+import com.baryal.invention.R
 import com.baryal.invention.core.Prefs
 
 object IOS {
@@ -28,7 +31,16 @@ object IOS {
 
 data class AppFont(val name: String, val family: FontFamily)
 
+val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+    Font(R.font.inter_bold, FontWeight.Black),
+)
+
 val AppFonts = listOf(
+    AppFont("Inter (iOS-like)", Inter),
     AppFont("System", FontFamily.Default),
     AppFont("Clean Sans", FontFamily.SansSerif),
     AppFont("Serif", FontFamily.Serif),

@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
-fun ShieldScreen() {
+fun ShieldScreen(onFileCheck: () -> Unit = {}) {
     val ctx = LocalContext.current
     val g = LocalGlass.current
     val scope = rememberCoroutineScope()
@@ -182,6 +182,12 @@ fun ShieldScreen() {
                         ScanRepository.dismiss(f.target)
                     },
                 )
+            }
+        }
+
+        item {
+            GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp, onClick = { onFileCheck() }) {
+                SettingRow(Icons.Rounded.Description, IOS.Teal, "Check a file", "Pick any file to see what it really is and if it's dangerous") {}
             }
         }
 

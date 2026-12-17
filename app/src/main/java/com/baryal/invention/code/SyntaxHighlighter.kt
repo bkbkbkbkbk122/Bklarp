@@ -125,7 +125,7 @@ object SyntaxHighlighter {
             |// Java
             |public class Main {
             |    public static void main(String[] args) {
-            |        System.out.println("Hello from Baryals Invention");
+            |        System.out.println("Hello from Heros");
             |    }
             |}
         """.trimMargin()
@@ -141,13 +141,13 @@ object SyntaxHighlighter {
             |const nums = [1, 2, 3, 4, 5];
             |const total = nums.reduce((a, b) => a + b, 0);
             |console.log("Total:", total);
-            |console.log({ app: "Baryals Invention", fast: true });
+            |console.log({ app: "Heros", fast: true });
         """.trimMargin()
         CodeLang.HTML -> """
             |<!-- HTML: tap Run to preview -->
             |<html>
             |<body style="font-family:sans-serif;background:#111;color:#fff">
-            |  <h1>Hello from Baryals Invention</h1>
+            |  <h1>Hello from Heros</h1>
             |  <button onclick="this.innerText='Clicked!'">Tap me</button>
             |</body>
             |</html>

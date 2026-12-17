@@ -2,6 +2,7 @@ package com.baryal.invention.ui.screens
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
@@ -52,6 +53,10 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Spellcheck
+import androidx.compose.material.icons.rounded.FormatBold
+import androidx.compose.material.icons.rounded.FindInPage
+import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
@@ -120,6 +125,7 @@ enum class ToolPage {
     TOOLBOX, APPS, TERMINAL,
     DEVICE_INFO, PRIVACY, CLEANER, HW_TEST, NET_TEST, UTILITIES,
     SECURITY, LINK, GAMES, SCREEN_TIME, QR, DOC_TERMS, DOC_PRIVACY, DOC_LICENSES,
+    FILE_CHECK, IPHONE,
 }
 
 /** Standard tool page: back button, big title, scrolling content. */
@@ -141,10 +147,10 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
         targetState = page,
         transitionSpec = {
             if (targetState != ToolPage.HUB) {
-                (slideInHorizontally(tween(280)) { it / 3 } + fadeIn(tween(220))) togetherWith fadeOut(tween(150))
+                (slideInHorizontally(tween(240)) { it / 5 } + fadeIn(tween(200))) togetherWith fadeOut(tween(120))
             } else {
-                (slideInHorizontally(tween(280)) { -it / 3 } + fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(tween(200)) { it / 3 } + fadeOut(tween(150)))
+                (slideInHorizontally(tween(240)) { -it / 5 } + fadeIn(tween(200))) togetherWith
+                    (slideOutHorizontally(tween(200)) { it / 5 } + fadeOut(tween(120)))
             }
         },
         label = "toolpage",
@@ -166,6 +172,8 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
             ToolPage.GAMES -> GameBoosterScreen(back, onPage)
             ToolPage.SCREEN_TIME -> ScreenTimeScreen(back)
             ToolPage.QR -> QrScreen(back, onPage)
+            ToolPage.FILE_CHECK -> FileCheckScreen(back)
+            ToolPage.IPHONE -> IphoneModeScreen(back, onPage)
             ToolPage.DOC_TERMS -> LegalScreen("TERMS.md", back)
             ToolPage.DOC_PRIVACY -> LegalScreen("PRIVACY.md", back)
             ToolPage.DOC_LICENSES -> LegalScreen("LICENSES.md", back)
@@ -217,6 +225,7 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
         SectionLabel("Security")
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
             SettingRow(Icons.Rounded.VerifiedUser, IOS.Green, "Security Checkup", "Your phone's safety score and fixes", onClick = { onPage(ToolPage.SECURITY) }) { Arrow() }
+            SettingRow(Icons.Rounded.FindInPage, IOS.Teal, "File Checker", "What a file really is, and if it's dangerous", onClick = { onPage(ToolPage.FILE_CHECK) }) { Arrow() }
             SettingRow(Icons.Rounded.Link, IOS.Red, "Link Checker", "Spot scam and phishing links before you tap", onClick = { onPage(ToolPage.LINK) }) { Arrow() }
             SettingRow(Icons.Rounded.PrivacyTip, IOS.Orange, "Privacy Check", "Which apps can use your camera, mic, location", onClick = { onPage(ToolPage.PRIVACY) }) { Arrow() }
         }
@@ -224,6 +233,7 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
     item {
         SectionLabel("Everyday")
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.PhoneIphone, IOS.Blue, "iPhone Mode", "Dynamic Island, iOS animations, keyboard, fonts", onClick = { onPage(ToolPage.IPHONE) }) { Arrow() }
             SettingRow(Icons.Rounded.SportsEsports, IOS.Pink, "Game Booster", "Boost and launch games in one tap", onClick = { onPage(ToolPage.GAMES) }) { Arrow() }
             SettingRow(Icons.Rounded.HourglassBottom, IOS.Indigo, "Screen Time", "How long you spend in each app", onClick = { onPage(ToolPage.SCREEN_TIME) }) { Arrow() }
             SettingRow(Icons.Rounded.QrCodeScanner, IOS.Blue, "QR Scanner & Maker", "Scan any code or make your own", onClick = { onPage(ToolPage.QR) }) { Arrow() }
@@ -265,7 +275,7 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
                 IconBadge(Icons.Rounded.Info, IOS.Indigo)
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text("Baryals Invention", color = g.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Heros", color = g.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text("Version ${BuildConfig.VERSION_NAME}${if (BuildConfig.PLAY) " · Play" else ""}", color = g.subtext, fontSize = 13.sp)
                 }
             }
@@ -310,7 +320,19 @@ private fun LazyListScope.shizukuPage(onBack: () -> Unit) {
                 }
                 Shell.State.NO_PERMISSION -> GlassButton("Allow access", modifier = Modifier.fillMaxWidth(), color = color) { Shell.requestPermission() }
                 Shell.State.CONNECTING -> GlassButton("Retry", modifier = Modifier.fillMaxWidth(), filled = false) { Shell.refresh() }
-                Shell.State.READY -> GlassButton("Refresh", modifier = Modifier.fillMaxWidth(), filled = false) { Shell.refresh() }
+                Shell.State.READY -> {
+                    val scope = rememberCoroutineScope()
+                    var test by remember { mutableStateOf<String?>(null) }
+                    GlassButton("Test connection", modifier = Modifier.fillMaxWidth(), filled = false) {
+                        test = "Testing…"
+                        scope.launch {
+                            val out = Shell.exec("id")
+                            test = if (out != null && out.contains("uid=")) "Works. ${out.trim().substringBefore(" groups")}\nRoute: ${Shell.route}"
+                            else "No answer from Shizuku. ${Shell.lastError ?: ""}\nOpen Shizuku and make sure it says Running."
+                        }
+                    }
+                    test?.let { Text(it, color = g.subtext, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.padding(top = 8.dp)) }
+                }
             }
         }
     }
@@ -379,7 +401,7 @@ private fun LazyListScope.textPage(onBack: () -> Unit) {
     item {
         val ctx = LocalContext.current
         val g = LocalGlass.current
-        var input by remember { mutableStateOf("Baryals Invention") }
+        var input by remember { mutableStateOf("Heros") }
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
             Text("Type something", color = g.subtext, fontSize = 13.sp)
             Spacer(Modifier.height(6.dp))
@@ -456,21 +478,53 @@ private fun LazyListScope.textPage(onBack: () -> Unit) {
     item {
         val ctx = LocalContext.current
         val g = LocalGlass.current
-        SectionLabel("System font style")
+        val scope = rememberCoroutineScope()
+        val state by Shell.state.collectAsState()
+        val ready = state == Shell.State.READY
+        var bold by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(ready) {
+            if (ready) bold = (Shell.exec("settings get secure font_weight_adjustment")?.trim()?.toIntOrNull() ?: 0) > 0
+        }
+        SectionLabel("Whole-phone font")
         GlassCard(Modifier.fillMaxWidth()) {
+            SettingRow(Icons.Rounded.FormatBold, IOS.Blue, "Bold text everywhere", if (Build.VERSION.SDK_INT >= 31) "Makes every app's text heavier, like iPhone Bold Text" else "Needs Android 12 or newer") {
+                IosSwitch(bold, { on ->
+                    bold = on
+                    scope.launch { Shell.exec("settings put secure font_weight_adjustment ${if (on) 300 else 0}") }
+                }, enabled = ready && Build.VERSION.SDK_INT >= 31)
+            }
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(Icons.Rounded.FontDownload, IOS.Purple)
                 Spacer(Modifier.width(12.dp))
-                Text("Change the whole phone's font", color = g.text, fontWeight = FontWeight.Medium)
+                Text("Change the font style", color = g.text, fontWeight = FontWeight.Medium)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
-                "Android only lets the phone's own settings switch the system font (no app can, even with Shizuku). " +
-                    "Samsung: Display → Font size and style. Xiaomi/Oppo/Vivo: Themes app. Pixel: Wallpaper & style.",
+                "Android doesn't let any app swap the system typeface, even with Shizuku (only root can). " +
+                    "Your phone's own settings can: Samsung → Display → Font size and style; Xiaomi, Oppo, Vivo → Themes app; Pixel → Wallpaper & style. " +
+                    "Heros itself uses Inter, the closest free font to the iPhone's.",
                 color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
             )
             Spacer(Modifier.height(10.dp))
-            GlassButton("Open display settings", filled = false) { Perms.openSettings(ctx, Settings.ACTION_DISPLAY_SETTINGS) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassButton("Open font settings", filled = false) { openFontSettings(ctx) }
+            }
+        }
+    }
+}
+
+/** Opens the phone's font picker where one exists (Samsung), otherwise Display settings. */
+private fun openFontSettings(ctx: android.content.Context) {
+    val tries = listOf(
+        android.content.Intent().setClassName("com.android.settings", "com.android.settings.Settings\$FontStyleSettingsActivity"),
+        android.content.Intent().setClassName("com.android.settings", "com.android.settings.Settings\$FontSizeSettingsActivity"),
+        android.content.Intent(Settings.ACTION_DISPLAY_SETTINGS),
+    )
+    for (i in tries) {
+        try {
+            ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); return
+        } catch (_: Exception) {
         }
     }
 }
@@ -493,7 +547,7 @@ private fun LazyListScope.keyboardPage(onBack: () -> Unit) {
         val enabled = remember(tick) { Perms.isKeyboardEnabled(ctx) }
         val isDefault = remember(tick) { Perms.isKeyboardDefault(ctx) }
         GlassCard(Modifier.fillMaxWidth(), tint = if (isDefault) IOS.Green else IOS.Blue) {
-            StepRow(1, "Turn on Baryal Keyboard", enabled) { Perms.openSettings(ctx, Settings.ACTION_INPUT_METHOD_SETTINGS) }
+            StepRow(1, "Turn on Heros Keyboard", enabled) { Perms.openSettings(ctx, Settings.ACTION_INPUT_METHOD_SETTINGS) }
             StepRow(2, "Switch to it", isDefault) {
                 ctx.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
             }
@@ -503,7 +557,7 @@ private fun LazyListScope.keyboardPage(onBack: () -> Unit) {
                     scope.launch {
                         val id = Perms.keyboardId(ctx)
                         Shell.exec("ime enable $id; ime set $id")
-                        Toast.makeText(ctx, "Baryal Keyboard is on", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Heros Keyboard is on", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -537,14 +591,18 @@ private fun LazyListScope.keyboardPage(onBack: () -> Unit) {
             SettingRow(Icons.Rounded.VolumeUp, IOS.Orange, "Key clicks") { IosSwitch(sound, { Prefs.kbSound.value = it }) }
             SettingRow(Icons.Rounded.KeyboardCapslock, IOS.Blue, "Auto-capitalization") { IosSwitch(autoCap, { Prefs.kbAutoCap.value = it }) }
             SettingRow(Icons.Rounded.TouchApp, IOS.Green, "\".\" shortcut", "Double-tap space for a period") { IosSwitch(dbl, { Prefs.kbDoubleSpace.value = it }) }
+            val sug by Prefs.kbSuggest.flow.collectAsState()
+            val ac by Prefs.kbAutoCorrect.flow.collectAsState()
+            SettingRow(Icons.Rounded.AutoAwesome, IOS.Purple, "Predictive text", "Word suggestions above the keys") { IosSwitch(sug, { Prefs.kbSuggest.value = it }) }
+            SettingRow(Icons.Rounded.Spellcheck, IOS.Teal, "Auto-correction", "Fixes dont → don't, i → I and common typos") { IosSwitch(ac, { Prefs.kbAutoCorrect.value = it }) }
         }
     }
     item {
         val g = LocalGlass.current
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
             Text(
-                "Tips: double-tap ⇧ for caps lock, hold ⌫ to delete fast, slide your finger to fix a key before letting go. " +
-                    "The top bar has Paste, quick emojis and cursor arrows. Tap 🌐 to switch keyboards.",
+                "Hold the space bar and slide to move the cursor, just like iPhone. Double-tap shift for caps lock, hold delete to erase fast, and slide your finger to fix a key before letting go. " +
+                    "The smiley opens emojis, the globe switches keyboards, and the arrow hides the keyboard. Nothing you type is stored or sent anywhere.",
                 color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
             )
         }

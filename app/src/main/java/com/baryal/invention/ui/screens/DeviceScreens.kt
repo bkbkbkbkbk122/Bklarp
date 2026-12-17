@@ -335,7 +335,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
                         }
                         AnimatedVisibility(expanded) {
                             Column(Modifier.padding(top = 8.dp)) {
-                                if (grp.apps.isEmpty()) Text("No apps. 👍", color = g.subtext, fontSize = 13.sp)
+                                if (grp.apps.isEmpty()) Text("No apps.", color = g.subtext, fontSize = 13.sp)
                                 grp.apps.forEach { app ->
                                     Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         AppIcon(app.pkg, 34.dp)

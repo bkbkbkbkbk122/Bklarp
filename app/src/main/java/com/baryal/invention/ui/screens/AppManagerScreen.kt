@@ -282,14 +282,14 @@ private fun AppActionsDialog(a: AppEntry, ready: Boolean, onDismiss: () -> Unit,
         if (a.installed) {
             add(AppAction("Force stop", Icons.Rounded.StopCircle, IOS.Orange) { shell("am force-stop ${a.pkg}", "Stopped", refresh = false) })
             if (!protected) {
-                if (a.enabled) add(AppAction("Freeze (disable)", Icons.Rounded.AcUnit, IOS.Teal) { shell("pm disable-user --user 0 ${a.pkg}", "Frozen ❄️") })
+                if (a.enabled) add(AppAction("Freeze (disable)", Icons.Rounded.AcUnit, IOS.Teal) { shell("pm disable-user --user 0 ${a.pkg}", "Frozen") })
                 else add(AppAction("Unfreeze", Icons.Rounded.Whatshot, IOS.Orange) { shell("pm enable ${a.pkg}", "Unfrozen") })
             }
             if (bgBlocked) add(AppAction("Allow background", Icons.Rounded.LockOpen, IOS.Green) { shell("cmd appops set ${a.pkg} RUN_ANY_IN_BACKGROUND allow", "Background allowed", refresh = false); onDismiss() })
             else add(AppAction("Block background (save battery)", Icons.Rounded.Block, IOS.Red) { shell("cmd appops set ${a.pkg} RUN_ANY_IN_BACKGROUND ignore", "Can't run in background now", refresh = false); onDismiss() })
             add(AppAction("Optimize for speed", Icons.Rounded.Bolt, IOS.Purple) {
                 Toast.makeText(ctx, "Optimizing… this can take a minute", Toast.LENGTH_SHORT).show()
-                shell("cmd package compile -m speed -f ${a.pkg}", "Optimized 🚀", refresh = false)
+                shell("cmd package compile -m speed -f ${a.pkg}", "Optimized", refresh = false)
             })
             if (Build.VERSION.SDK_INT >= 33) {
                 add(AppAction("Game mode: performance", Icons.Rounded.SportsEsports, IOS.Pink) { shell("cmd game mode performance ${a.pkg}", "Performance mode set", refresh = false) })
@@ -301,7 +301,7 @@ private fun AppActionsDialog(a: AppEntry, ready: Boolean, onDismiss: () -> Unit,
                 add(AppAction("Save APK to Downloads", Icons.Rounded.Download, IOS.Green, needsShell = false) {
                     scope.launch {
                         val name = a.label.replace(Regex("[^A-Za-z0-9 _.-]"), "").ifBlank { a.pkg } + ".apk"
-                        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "BaryalAPKs")
+                        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "HerosAPKs")
                         val dest = File(dir, name)
                         val ok = withContext(Dispatchers.IO) {
                             if (Perms.hasAllFiles(ctx)) {
@@ -311,7 +311,7 @@ private fun AppActionsDialog(a: AppEntry, ready: Boolean, onDismiss: () -> Unit,
                                 out?.contains("OK") == true
                             }
                         }
-                        Toast.makeText(ctx, if (ok) "Saved to Download/BaryalAPKs" else "Allow file access or connect Shizuku", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, if (ok) "Saved to Download/HerosAPKs" else "Allow file access or connect Shizuku", Toast.LENGTH_SHORT).show()
                     }
                 })
             }
@@ -337,7 +337,7 @@ private fun AppActionsDialog(a: AppEntry, ready: Boolean, onDismiss: () -> Unit,
                 }
             }
         } else {
-            add(AppAction("Restore app", Icons.Rounded.Restore, IOS.Green) { shell("cmd package install-existing ${a.pkg}", "Restored ✓") })
+            add(AppAction("Restore app", Icons.Rounded.Restore, IOS.Green) { shell("cmd package install-existing ${a.pkg}", "Restored") })
         }
     }
 

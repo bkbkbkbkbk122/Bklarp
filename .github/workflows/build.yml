@@ -40,22 +40,22 @@ jobs:
           ARGS="-PversionCode=${{ github.run_number }} -PsignatureUrl=https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/signatures/"
           ./gradlew assembleGithubRelease --stacktrace $ARGS
           mkdir -p out
-          cp app/build/outputs/apk/github/release/app-github-release.apk out/BaryalsInvention.apk
+          cp app/build/outputs/apk/github/release/app-github-release.apk out/Heros.apk
           # Google Play bundle: only when a real upload key is configured (Play rejects debug-signed bundles)
           if [ -n "$KEYSTORE_FILE" ]; then
             ./gradlew bundlePlayRelease --stacktrace $ARGS
-            cp app/build/outputs/bundle/playRelease/app-play-release.aab out/BaryalsInvention-play.aab
+            cp app/build/outputs/bundle/playRelease/app-play-release.aab out/Heros-play.aab
           fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BaryalsInvention
+          name: Heros
           path: out/*
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Baryals Invention v1.0.${{ github.run_number }}
+          name: Heros v1.0.${{ github.run_number }}
           files: out/*
           make_latest: true

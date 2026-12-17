@@ -101,6 +101,22 @@ object FpsMonitor {
         return inWindow.size.toFloat()
     }
 
+    private var gfxPkg: String? = null
+    private var gfxPrev = 0L
+    private var gfxPrevTime = 0L
+
+    /** Frames drawn by the app's renderer (works for normal apps and many games). */
+    private fun gfxFps(pkg: String): Float? {
+        val out = Shell.execBlocking("dumpsys gfxinfo $pkg | grep -m1 'Total frames rendered'") ?: return null
+        val n = Regex("(\\d+)").find(out)?.value?.toLongOrNull() ?: return null
+        val t = SystemClock.elapsedRealtime()
+        val res = if (gfxPkg == pkg && t > gfxPrevTime && n >= gfxPrev) (n - gfxPrev) * 1000f / (t - gfxPrevTime) else null
+        gfxPkg = pkg
+        gfxPrev = n
+        gfxPrevTime = t
+        return res
+    }
+
     private fun readCounter(): Long? {
         val out = Shell.execBlocking("service call SurfaceFlinger 1013") ?: return null
         return counterRegex.find(out)?.groupValues?.get(1)?.toLongOrNull(16)
@@ -113,6 +129,7 @@ object FpsMonitor {
         var pkgCheck = 0L
         var pkg: String? = null
         var layerFails = 0
+        var misses = 0
         while (isActive) {
             if (!Shell.isReady) {
                 _fps.value = null
@@ -155,6 +172,14 @@ object FpsMonitor {
                     prevCount = null
                 }
             }
+            // 3) the app's own renderer stats
+            if ((value == null || value == 0f) && p != null) {
+                val f = gfxFps(p)
+                if (f != null && (value == null || f > 0f)) {
+                    value = f
+                    _method.value = Method.GFX
+                }
+            }
             if (layerFails >= 6 && now % 30_000 < 1100) layerFails = 0 // retry the layer method now and then
 
             if (value != null) {
@@ -162,7 +187,8 @@ object FpsMonitor {
                 _supported.value = true
                 _fps.value = f
                 _history.value = (_history.value + f).takeLast(60)
-            } else if (prevCount == null) {
+                misses = 0
+            } else if (++misses >= 4) {
                 _supported.value = false
                 _fps.value = null
             }
@@ -189,6 +215,13 @@ object FpsMonitor {
         Thread.sleep(500)
         val c2 = readCounter()
         sb.appendLine("Frame counter: ${if (c1 != null && c2 != null) "${(c2 - c1) * 2} fps" else "blocked on this phone"}")
+        if (p != null) {
+            gfxFps(p)
+            Thread.sleep(500)
+            sb.appendLine("App renderer: ${gfxFps(p)?.let { "%.0f fps".format(it) } ?: "no data"}")
+        }
+        sb.appendLine("Shell route: ${Shell.route}")
+        Shell.lastError?.let { sb.appendLine("Last error: $it") }
         sb.appendLine("Method in use: ${_method.value.label}")
         sb.toString()
     }

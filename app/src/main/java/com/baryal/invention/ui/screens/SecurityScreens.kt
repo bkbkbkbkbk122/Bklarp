@@ -308,7 +308,7 @@ fun LinkCheckerScreen(onBack: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    (r.reasons.map { "⚠️  $it" } + r.good.map { "✓  $it" }).forEach {
+                    (r.reasons.map { "•  $it" } + r.good.map { "•  $it" }).forEach {
                         Text(it, color = g.text, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 2.dp))
                     }
                     Spacer(Modifier.height(12.dp))
@@ -342,7 +342,7 @@ fun LinkCheckerScreen(onBack: () -> Unit) {
                     Text("Tips", color = g.text, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    "• Share any link to Baryals Invention from Messages, WhatsApp or your browser to check it.\n" +
+                    "• Share any link to Heros from Messages, WhatsApp or your browser to check it.\n" +
                         "• This checks for scam patterns and known bad sites. It can't see inside the website, so stay careful with logins and payments.",
                     color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp),
                 )

@@ -71,7 +71,63 @@ class IosKeyboardService : InputMethodService(), IosKeyboardView.Listener {
         v.returnLabel = label
         v.returnIsAction = isAction
         updateAutoShift()
+        refreshSuggestions()
         v.invalidate()
+    }
+
+    override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        refreshSuggestions()
+    }
+
+    /** The word right before the cursor. */
+    private fun currentWord(): String {
+        val before = currentInputConnection?.getTextBeforeCursor(48, 0)?.toString() ?: return ""
+        return before.takeLastWhile { it.isLetterOrDigit() || it == '\'' }
+    }
+
+    private var slotWords: List<String> = listOf("", "", "")
+
+    private fun refreshSuggestions() {
+        val v = kbView ?: return
+        if (!Prefs.kbSuggest.value || !autoCapAllowed) {
+            slotWords = listOf("", "", "")
+            v.suggestions = slotWords
+            return
+        }
+        val word = currentWord()
+        slotWords = if (word.isEmpty()) {
+            val cm = getSystemService(ClipboardManager::class.java)
+            val hasClip = try { cm?.hasPrimaryClip() == true } catch (_: Exception) { false }
+            listOf("", if (hasClip) "Paste" else "", "")
+        } else {
+            val s = WordList.suggest(word)
+            listOf("\u201C$word\u201D", s.getOrElse(0) { "" }, s.getOrElse(1) { "" })
+        }
+        v.highlightSlot = 1
+        v.suggestions = slotWords
+    }
+
+    override fun onSuggestion(index: Int) {
+        val ic = currentInputConnection ?: return
+        val word = currentWord()
+        val label = slotWords.getOrElse(index) { "" }
+        if (word.isEmpty()) {
+            if (label == "Paste") onPaste()
+            return
+        }
+        if (index == 0) {
+            ic.commitText(" ", 1)
+        } else if (label.isNotEmpty()) {
+            ic.deleteSurroundingText(word.length, 0)
+            ic.commitText("$label ", 1)
+        }
+        updateAutoShift()
+        refreshSuggestions()
+    }
+
+    override fun onHide() {
+        requestHideSelf(0)
     }
 
     private fun updateAutoShift() {
@@ -90,6 +146,7 @@ class IosKeyboardService : InputMethodService(), IosKeyboardView.Listener {
     override fun onText(text: String) {
         currentInputConnection?.commitText(text, 1)
         updateAutoShift()
+        refreshSuggestions()
     }
 
     override fun onDelete() {
@@ -106,10 +163,22 @@ class IosKeyboardService : InputMethodService(), IosKeyboardView.Listener {
             }
         }
         updateAutoShift()
+        refreshSuggestions()
     }
 
     override fun onSpace() {
         val ic = currentInputConnection ?: return
+        if (Prefs.kbAutoCorrect.value && autoCapAllowed) {
+            val w = currentWord()
+            val fix = WordList.autocorrect[w.lowercase()]
+            if (fix != null && fix != w) {
+                ic.deleteSurroundingText(w.length, 0)
+                ic.commitText("$fix ", 1)
+                updateAutoShift()
+                refreshSuggestions()
+                return
+            }
+        }
         if (Prefs.kbDoubleSpace.value && autoCapAllowed) {
             val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: ""
             if (before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
@@ -121,6 +190,7 @@ class IosKeyboardService : InputMethodService(), IosKeyboardView.Listener {
         }
         ic.commitText(" ", 1)
         updateAutoShift()
+        refreshSuggestions()
     }
 
     override fun onReturn() {

@@ -1,9 +1,9 @@
 # Terms of Service
 
-**Baryals Invention**
+**Heros**
 Last updated: December 17, 2026
 
-By installing or using Baryals Invention ("the app"), you agree to these Terms. If you don't agree, don't use the app.
+By installing or using Heros ("the app"), you agree to these Terms. If you don't agree, don't use the app.
 
 ## 1. What the app does
 

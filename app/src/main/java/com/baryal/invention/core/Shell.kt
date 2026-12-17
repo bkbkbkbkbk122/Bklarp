@@ -92,15 +92,15 @@ object Shell {
             _state.value = State.NO_PERMISSION
             return
         }
-        if (service != null) {
-            _state.value = State.READY
-            return
-        }
-        _state.value = State.CONNECTING
-        try {
-            Shizuku.bindUserService(serviceArgs, connection)
-        } catch (t: Throwable) {
-            _state.value = State.NOT_RUNNING
+        // Permission is granted: commands work right away through Shizuku's process API,
+        // and we also bind the faster user service in the background.
+        _state.value = State.READY
+        if (service == null) {
+            try {
+                Shizuku.bindUserService(serviceArgs, connection)
+            } catch (t: Throwable) {
+                lastError = "bindUserService: ${t.message}"
+            }
         }
     }
 
@@ -113,17 +113,48 @@ object Shell {
         }
     }
 
-    val isReady: Boolean get() = service != null && _state.value == State.READY
+    val isReady: Boolean get() = _state.value == State.READY
+
+    /** Last problem seen, for the connection test. */
+    @Volatile
+    var lastError: String? = null
+
+    /** Which route commands take right now. */
+    val route: String get() = if (service != null) "user service" else "process API"
 
     /** Runs a shell command with ADB rights. Returns null when Shizuku isn't connected. */
     suspend fun exec(command: String): String? = withContext(Dispatchers.IO) { execBlocking(command) }
 
     fun execBlocking(command: String): String? {
-        val s = service ?: return null
-        return try {
-            s.exec(command)
-        } catch (t: Throwable) {
-            null
+        if (_state.value != State.READY) return null
+        val s = service
+        if (s != null) {
+            try {
+                return s.exec(command)
+            } catch (t: Throwable) {
+                lastError = "user service: ${t.message}"
+                service = null
+            }
         }
+        return execViaProcess(command)
+    }
+
+    /** Fallback: run through Shizuku.newProcess (works even if the user service can't start). */
+    private fun execViaProcess(command: String): String? = try {
+        val m = Shizuku::class.java.getDeclaredMethod(
+            "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
+        )
+        m.isAccessible = true
+        val p = m.invoke(null, arrayOf("sh", "-c", command), null, null) as Process
+        val err = StringBuilder()
+        val t = Thread { try { err.append(p.errorStream.bufferedReader().readText()) } catch (_: Throwable) {} }
+        t.start()
+        val out = p.inputStream.bufferedReader().readText()
+        p.waitFor()
+        t.join(2000)
+        out + err
+    } catch (t: Throwable) {
+        lastError = "process API: ${t.cause?.message ?: t.message}"
+        null
     }
 }

@@ -67,7 +67,7 @@ class FpsOverlayService : Service() {
         val notification = NotificationCompat.Builder(this, Notifications.CH_OVERLAY)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("FPS meter is on")
-            .setContentText("Tap to open Baryals Invention")
+            .setContentText("Tap to open Heros")
             .setOngoing(true)
             .setContentIntent(Notifications.openAppIntent(this))
             .build()

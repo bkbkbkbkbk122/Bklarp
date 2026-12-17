@@ -208,16 +208,13 @@ fun PerformanceScreen(onTool: (ToolPage) -> Unit) {
 
         // ---- Shizuku tweaks ----
         item {
-            SectionLabel("Boost (needs Shizuku)")
+            SectionLabel("Boost")
             GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Clear background apps", "Frees RAM before gaming") {
-                    GlassButton("Boost", filled = false, enabled = ready) {
+                SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Clear background apps", if (ready) "Closes apps running in the background" else "Basic mode. Shizuku makes it stronger") {
+                    GlassButton("Boost", filled = false) {
                         scope.launch {
-                            val before = DeviceStats.read(ctx).ramUsedMb
-                            Shell.exec("am kill-all")
-                            delay(800)
-                            val after = DeviceStats.read(ctx).ramUsedMb
-                            Toast.makeText(ctx, "Freed ${(before - after).coerceAtLeast(0)} MB", Toast.LENGTH_SHORT).show()
+                            val r = com.baryal.invention.core.Booster.boost(ctx)
+                            Toast.makeText(ctx, com.baryal.invention.core.Booster.message(r), Toast.LENGTH_LONG).show()
                         }
                     }
                 }

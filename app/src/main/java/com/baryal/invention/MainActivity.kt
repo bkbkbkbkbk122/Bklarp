@@ -122,15 +122,14 @@ fun AppRoot() {
         AnimatedContent(
             targetState = tab,
             transitionSpec = {
-                (fadeIn(tween(260)) + scaleIn(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.97f))
-                    .togetherWith(fadeOut(tween(160)))
+                fadeIn(tween(200, delayMillis = 40)).togetherWith(fadeOut(tween(120)))
             },
             label = "tabs",
             modifier = Modifier.fillMaxSize(),
         ) { t ->
             when (t) {
                 Tabs.HOME -> HomeScreen(onTab = { tab = it }, onTool = openTool)
-                Tabs.SHIELD -> ShieldScreen()
+                Tabs.SHIELD -> ShieldScreen(onFileCheck = { openTool(ToolPage.FILE_CHECK) })
                 Tabs.SPEED -> PerformanceScreen(onTool = openTool)
                 Tabs.CODE -> CodeScreen()
                 else -> ToolsScreen(

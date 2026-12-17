@@ -330,7 +330,7 @@ private fun RunView(code: String, lang: CodeLang, runId: Int) {
             window.onerror=function(m,s,l){w('err',['Error: '+m+' (line '+l+')']);return true;};
             </script><script>
             ${code.replace("</script", "<\\/script")}
-            </script><script>if(!o.children.length)w('ok',['✓ Ran with no output']);</script></body></html>
+            </script><script>if(!o.children.length)w('ok',['Ran with no output']);</script></body></html>
         """.trimIndent()
     }
     AndroidView(

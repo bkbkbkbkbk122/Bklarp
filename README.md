@@ -1,4 +1,4 @@
-# Baryals Invention
+# Heros
 
 An all-in-one Android app with a liquid-glass, iOS-style look.
 
@@ -43,7 +43,7 @@ An all-in-one Android app with a liquid-glass, iOS-style look.
 Every push to `main` builds the app on GitHub automatically:
 
 1. Open the **Actions** tab and wait for the green check (about 5 minutes).
-2. Open **Releases** on the repo page and download `BaryalsInvention.apk`.
+2. Open **Releases** on the repo page and download `Heros.apk`.
 3. Install it (allow "Install unknown apps" for your browser or file manager if Android asks).
 
 ## Shizuku (for pro features)
@@ -54,7 +54,7 @@ Shizuku gives the app ADB powers without root, started with Wireless debugging:
 2. Settings → About phone → tap **Build number** 7 times to unlock Developer options.
 3. Connect to Wi-Fi, then turn on **Developer options → Wireless debugging**.
 4. Open Shizuku → **Start via Wireless debugging** → pair with the code → **Start**.
-5. In Baryals Invention go to **Tools → Shizuku** and tap **Allow access**.
+5. In Heros go to **Tools → Shizuku** and tap **Allow access**.
 
 After a reboot, start Shizuku again.
 

@@ -1,4 +1,4 @@
-# Publishing Baryals Invention on Google Play
+# Publishing Heros on Google Play
 
 Everything you need, in order.
 
@@ -10,7 +10,7 @@ Everything you need, in order.
 
 ## 2. Upload key (one time)
 
-Play only accepts app bundles signed with your own upload key. Once the key is added to the repo, every GitHub build also makes `BaryalsInvention-play.aab` in **Releases**.
+Play only accepts app bundles signed with your own upload key. Once the key is added to the repo, every GitHub build also makes `Heros-play.aab` in **Releases**.
 
 Add these 4 secrets in GitHub → repo **Settings → Secrets and variables → Actions**:
 
@@ -32,7 +32,7 @@ base64 -w 0 upload.jks > upload.b64
 
 ## 3. Create the app in Play Console
 
-- App name: **Baryals Invention**
+- App name: **Heros**
 - Default language: English (United States)
 - App or game: **App**
 - Free or paid: **Free**
@@ -43,7 +43,7 @@ base64 -w 0 upload.jks > upload.b64
 > Virus scanner, security checkup, real FPS meter, game booster & power tools.
 
 **Full description:**
-> Baryals Invention keeps your Android safe, fast and under your control, with a clean black design.
+> Heros keeps your Android safe, fast and under your control, with a clean black design.
 >
 > 🛡️ SECURITY
 > • Virus scanner: checks every app and file against known threats
@@ -119,7 +119,7 @@ base64 -w 0 upload.jks > upload.b64
 ## 6. Build and upload
 
 1. Push to `main`. GitHub builds both files.
-2. Download `BaryalsInvention-play.aab` from the newest **Release**.
+2. Download `Heros-play.aab` from the newest **Release**.
 3. Play Console → Testing → **Closed testing** → Create release → upload the `.aab`.
 4. Release notes: "First release."
 5. Add 12+ testers, wait 14 days, then **Production → Create release** with the same or a newer bundle.

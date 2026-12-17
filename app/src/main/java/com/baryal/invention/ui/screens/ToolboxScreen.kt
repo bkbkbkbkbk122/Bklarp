@@ -157,7 +157,7 @@ fun ShizukuToolboxScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
             }
             val out = Shell.exec("pm install -r -t ${ShellCmd.q(path)}")
             withContext(Dispatchers.IO) { File(path).delete() }
-            if (out != null && out.contains("Success")) Toast.makeText(ctx, "Installed ✓", Toast.LENGTH_SHORT).show()
+            if (out != null && out.contains("Success")) Toast.makeText(ctx, "Installed", Toast.LENGTH_SHORT).show()
             else output = "Install result" to (out ?: "Connect Shizuku first")
         }
     }

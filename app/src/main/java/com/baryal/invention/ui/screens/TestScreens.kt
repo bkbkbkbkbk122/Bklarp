@@ -283,7 +283,7 @@ private fun BubbleLevel(acc: FloatArray) {
         }
         Spacer(Modifier.width(16.dp))
         Column {
-            Text(if (level) "Level ✓" else "Bubble level", color = if (level) IOS.Green else g.text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(if (level) "Level" else "Bubble level", color = if (level) IOS.Green else g.text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text("Left/right ${"%.1f".format(tiltX)}°", color = g.subtext, fontSize = 13.sp)
             Text("Front/back ${"%.1f".format(tiltY)}°", color = g.subtext, fontSize = 13.sp)
             Text("Lay the phone flat on a surface", color = g.subtext, fontSize = 11.sp)
@@ -633,12 +633,12 @@ fun UtilitiesScreen(onBack: () -> Unit) {
             SectionLabel("Quick Settings tiles")
             GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
                 Text(
-                    "Add Baryal tiles to your swipe-down panel." + if (Build.VERSION.SDK_INT < 33) " Swipe down → edit (pencil) → drag them in." else "",
+                    "Add Heros tiles to your swipe-down panel." + if (Build.VERSION.SDK_INT < 33) " Swipe down → edit (pencil) → drag them in." else "",
                     color = g.subtext, fontSize = 13.sp, modifier = Modifier.padding(6.dp),
                 )
                 TileRow(ctx, Icons.Rounded.Speed, IOS.Pink, "FPS meter", FpsTileService::class.java, R.drawable.ic_tile_fps)
                 TileRow(ctx, Icons.Rounded.Bolt, IOS.Green, "Boost", BoostTileService::class.java, R.drawable.ic_tile_boost)
-                TileRow(ctx, Icons.Rounded.Shield, IOS.Red, "Ad blocker", AdblockTileService::class.java, R.drawable.ic_notification)
+                TileRow(ctx, Icons.Rounded.Shield, IOS.Red, "Ad blocker", AdblockTileService::class.java, R.drawable.ic_tile_shield)
             }
         }
     }
@@ -654,7 +654,7 @@ private fun TileRow(ctx: Context, icon: androidx.compose.ui.graphics.vector.Imag
                     ComponentName(ctx, cls), label, Icon.createWithResource(ctx, iconRes), ctx.mainExecutor,
                 ) { result ->
                     val msg = when (result) {
-                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Tile added ✓"
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Tile added"
                         StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Already added"
                         else -> "Not added"
                     }

@@ -134,7 +134,7 @@ fun rememberAllFilesRequester(): () -> Unit {
         ConfirmDialog(
             Confirm(
                 "Allow access to all files?",
-                "Baryals Invention reads the files on your storage to scan them for malware and find junk files. " +
+                "Heros reads the files on your storage to scan them for malware and find junk files. " +
                     "Files are checked on your phone and are never uploaded. Nothing is deleted unless you confirm it.\n\n" +
                     "On the next screen, turn on \"Allow access to manage all files\".",
                 "Continue",
@@ -171,10 +171,15 @@ fun WelcomeScreen(onDone: () -> Unit) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 when (s) {
                     0 -> {
-                        Spacer(Modifier.height(30.dp))
-                        IconBadge(Icons.Rounded.GppGood, IOS.Blue, size = 76.dp)
+                        Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(28.dp))) {
+                            androidx.compose.foundation.Image(
+                                androidx.compose.ui.res.painterResource(com.baryal.invention.R.drawable.hero), null,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                        }
                         Spacer(Modifier.height(22.dp))
-                        Text("Baryals Invention", color = g.text, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                        Text("Heros", color = g.text, fontSize = 40.sp, fontWeight = FontWeight.SemiBold)
                         Text("Security, speed and power tools for your Android.", color = g.subtext, fontSize = 17.sp, lineHeight = 23.sp)
                         Spacer(Modifier.height(26.dp))
                         listOf(

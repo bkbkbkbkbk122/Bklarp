@@ -126,8 +126,11 @@ fun GameBoosterScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
     fun launch(game: Game) {
         launching = game.pkg
         scope.launch {
+            if (clear) {
+                val r = com.baryal.invention.core.Booster.boost(ctx, exclude = game.pkg)
+                Toast.makeText(ctx, com.baryal.invention.core.Booster.message(r), Toast.LENGTH_SHORT).show()
+            }
             if (ready) {
-                if (clear) Shell.exec("am kill-all")
                 if (dnd) Shell.exec("cmd notification set_dnd priority")
                 if (hz) {
                     @Suppress("DEPRECATION")
@@ -145,7 +148,7 @@ fun GameBoosterScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
     ToolScaffold("Game Booster", "Boost, then play", onBack) {
         item {
             GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
-                SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Clear background apps", if (ready) "Frees RAM" else "Needs Shizuku") { IosSwitch(clear, { Prefs.gameClear.value = it }, enabled = ready) }
+                SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Clear background apps", if (ready) "Frees RAM" else "Basic mode without Shizuku") { IosSwitch(clear, { Prefs.gameClear.value = it }) }
                 SettingRow(Icons.Rounded.Visibility, IOS.Teal, "Max refresh rate", if (ready) "Smoothest screen" else "Needs Shizuku") { IosSwitch(hz, { Prefs.gameHz.value = it }, enabled = ready) }
                 if (Build.VERSION.SDK_INT >= 33) SettingRow(Icons.Rounded.Bolt, IOS.Orange, "Game performance mode", if (ready) "Asks Android for full speed" else "Needs Shizuku") { IosSwitch(perf, { Prefs.gamePerf.value = it }, enabled = ready) }
                 SettingRow(Icons.Rounded.DoNotDisturbOn, IOS.Indigo, "Do Not Disturb", if (ready) "No notifications while you play" else "Needs Shizuku") { IosSwitch(dnd, { Prefs.gameDnd.value = it }, enabled = ready) }
@@ -322,7 +325,7 @@ private fun saveToPictures(ctx: Context, bmp: Bitmap): Boolean {
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "QR_${System.currentTimeMillis()}.png")
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Baryal")
+        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Heros")
     }
     val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
     return ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } == true
@@ -400,7 +403,7 @@ fun QrScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
                     }
                     Spacer(Modifier.height(12.dp))
                     GlassButton("Save to Photos", icon = Icons.Rounded.Save, filled = false) {
-                        Toast.makeText(ctx, if (saveToPictures(ctx, bmp)) "Saved to Pictures/Baryal" else "Couldn't save on this Android version", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, if (saveToPictures(ctx, bmp)) "Saved to Pictures/Heros" else "Couldn't save on this Android version", Toast.LENGTH_SHORT).show()
                     }
                 }
                 if (qr == null) {

@@ -29,6 +29,13 @@ object Prefs {
     val chargeNotified = BoolPref("charge_notified", false)
     val heatAlert = BoolPref("heat_alert", true)
 
+    val islandWidth = IntPref("island_w", 118)
+    val islandY = IntPref("island_y", 10)
+    val islandCharge = BoolPref("island_charge", true)
+    val islandBattery = BoolPref("island_battery", true)
+    val kbAutoCorrect = BoolPref("kb_autocorrect", true)
+    val kbSuggest = BoolPref("kb_suggest", true)
+
     val gameClear = BoolPref("game_clear", true)
     val gameDnd = BoolPref("game_dnd", false)
     val gameHz = BoolPref("game_hz", true)

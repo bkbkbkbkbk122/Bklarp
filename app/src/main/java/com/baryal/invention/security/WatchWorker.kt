@@ -42,7 +42,7 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                     val f = Scanner.scanOneApp(ctx, pkg) ?: return@forEach
                     Notifications.postAlert(
                         ctx, pkg.hashCode(),
-                        if (f.verdict == Verdict.THREAT) "⚠️ Threat in new app: ${f.title}" else "New app needs review: ${f.title}",
+                        if (f.verdict == Verdict.THREAT) "Threat in new app: ${f.title}" else "New app needs review: ${f.title}",
                         f.reasons.joinToString(". "),
                     )
                 }
@@ -57,7 +57,7 @@ class WatchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                     val f = Scanner.scanOneFile(ctx, file) ?: return@forEach
                     Notifications.postAlert(
                         ctx, file.absolutePath.hashCode(),
-                        if (f.verdict == Verdict.THREAT) "⚠️ Dangerous download: ${file.name}" else "Suspicious download: ${file.name}",
+                        if (f.verdict == Verdict.THREAT) "Dangerous download: ${file.name}" else "Suspicious download: ${file.name}",
                         f.reasons.joinToString(". "),
                     )
                 }

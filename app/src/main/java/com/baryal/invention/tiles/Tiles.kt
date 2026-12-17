@@ -67,21 +67,15 @@ class FpsTileService : TileService() {
 /** Quick Settings tile: one-tap boost (clears background apps with Shizuku). */
 class BoostTileService : TileService() {
     override fun onStartListening() {
-        setTile(false, if (Shell.isReady) "Tap to boost" else "Needs Shizuku")
+        setTile(false, "Tap to boost")
     }
 
     override fun onClick() {
-        if (!Shell.isReady) {
-            Shell.refresh()
-            openApp()
-            return
-        }
         setTile(true, "Boosting…")
         tileScope.launch {
-            Shell.exec("am kill-all")
-            Toast.makeText(applicationContext, "Boosted 🚀", Toast.LENGTH_SHORT).show()
-            delay(800)
-            setTile(false, "Done")
+            val r = com.baryal.invention.core.Booster.boost(applicationContext)
+            Toast.makeText(applicationContext, com.baryal.invention.core.Booster.message(r), Toast.LENGTH_SHORT).show()
+            setTile(false, "Freed ${r.freedMb} MB")
         }
     }
 }

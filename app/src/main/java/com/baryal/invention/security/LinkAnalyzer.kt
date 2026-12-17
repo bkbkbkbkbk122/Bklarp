@@ -81,7 +81,7 @@ object LinkAnalyzer {
             c.requestMethod = "HEAD"
             c.connectTimeout = 6000
             c.readTimeout = 6000
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) BaryalLinkCheck")
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) HerosLinkCheck")
             val code = try { c.responseCode } finally { }
             val loc = c.getHeaderField("Location")
             c.disconnect()

@@ -164,7 +164,7 @@ object Scanner {
         } else null
     }
 
-    private fun heuristicReasons(info: PackageInfo, hidden: Boolean): List<String> {
+    fun heuristicReasons(info: PackageInfo, hidden: Boolean): List<String> {
         val perms = info.requestedPermissions?.toSet() ?: emptySet()
         val accessibility = info.services?.any { it.permission == P_ACCESSIBILITY } == true
         val notifListener = info.services?.any { it.permission == P_NOTIF_LISTENER } == true
