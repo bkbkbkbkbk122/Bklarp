@@ -3,6 +3,7 @@ package com.baryal.invention.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -122,6 +123,21 @@ fun HomeScreen(onTab: (Int) -> Unit, onTool: (ToolPage) -> Unit) {
                 Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                     Text(today, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                     Text("Heros", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp)
+                }
+            }
+        }
+
+        // ---- Live users ----
+        item {
+            val online by com.baryal.invention.core.Presence.online.collectAsState()
+            online?.let { n ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(g.fillBottom).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(IOS.Green))
+                    Spacer(Modifier.width(10.dp))
+                    Text(if (n == 1) "Just you using Heros right now" else "$n people using Heros right now", color = g.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }

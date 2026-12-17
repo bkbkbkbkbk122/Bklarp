@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -212,6 +214,13 @@ fun AiChatScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
 }
 
 // =============================================================== PHONE SERVER
+private fun qr(text: String): androidx.compose.ui.graphics.ImageBitmap? = try {
+    val size = 480
+    val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size, mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
+    val px = IntArray(size * size) { k -> if (m[k % size, k / size]) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+    android.graphics.Bitmap.createBitmap(px, size, size, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+} catch (_: Exception) { null }
+
 @Composable
 fun ServerScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
     val ctx = LocalContext.current
@@ -220,97 +229,154 @@ fun ServerScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
     val log by PhoneServer.log.collectAsState()
     val files by Prefs.serverFiles.flow.collectAsState()
     val ai by Prefs.serverAi.flow.collectAsState()
+    val resume = com.baryal.invention.ui.components.rememberResumeTick()
     val token = remember { PhoneServer.token() }
-    val ip = remember(running) { PhoneServer.ip(ctx) }
+    val ip = remember(running, resume) { PhoneServer.ip(ctx) }
     val port = Prefs.serverPort.value
     val url = "http://${ip ?: "PHONE-IP"}:$port/?k=$token"
+    val termux = remember(resume) { com.baryal.invention.core.Termux.installed(ctx) }
+    val termuxPerm = remember(resume) { com.baryal.invention.core.Termux.hasPermission(ctx) }
+    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    var tab by remember { mutableStateOf(0) }
 
-    ToolScaffold("Phone Server", "Your phone as a server on your Wi-Fi", onBack) {
-        item {
-            GlassCard(Modifier.fillMaxWidth(), tint = if (running) IOS.Green else IOS.Teal) {
-                SettingRow(Icons.Rounded.Dns, if (running) IOS.Green else IOS.Teal, if (running) "Running" else "Stopped", if (ip == null) "Connect to Wi-Fi to share on your network" else "Open the link on any device on the same Wi-Fi") {}
-                Spacer(Modifier.height(10.dp))
-                if (running) {
-                    Text(url, color = g.text, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.clickableNoRipple { copy(ctx, "url", url) })
-                    Text("Tap to copy. The ?k= part is your access code; without it nothing opens.", color = g.subtext, fontSize = 12.sp)
+    fun termuxRun(script: String) {
+        val T = com.baryal.invention.core.Termux
+        when {
+            !T.installed(ctx) -> Perms.openUrl(ctx, "https://f-droid.org/packages/com.termux/")
+            !T.hasPermission(ctx) -> permLauncher.launch(T.PERMISSION)
+            !T.run(ctx, script) -> Toast.makeText(ctx, "Termux blocked it. Do step 2 (copy the line into Termux) first.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    ToolScaffold("Phone Server", "Share files, run opencode, go public", onBack) {
+        item { Segmented(listOf("Share files", "opencode", "Go public"), tab, { tab = it }) }
+
+        if (tab == 0) {
+            item {
+                GlassCard(Modifier.fillMaxWidth(), tint = if (running) IOS.Green else IOS.Teal) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (running) {
+                            val code = remember(url) { qr(url) }
+                            if (code != null) androidx.compose.foundation.Image(code, "QR", modifier = Modifier.padding(4.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(8.dp).widthIn(max = 200.dp))
+                            Spacer(Modifier.height(10.dp))
+                            Text("Scan with your PC/phone camera, or open:", color = g.subtext, fontSize = 13.sp)
+                            Text(url, color = g.text, fontFamily = FontFamily.Monospace, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp).clickableNoRipple { copy(ctx, "url", url) })
+                            Text("Tap the link to copy. Both devices must be on the same Wi-Fi.", color = g.subtext, fontSize = 12.sp)
+                        } else {
+                            Icon(Icons.Rounded.Dns, null, tint = IOS.Teal)
+                            Text("Share your phone's files with any computer", color = g.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (ip == null) "Connect to Wi-Fi first" else "One tap, then open the link on your computer", color = g.subtext, fontSize = 13.sp)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        GlassButton(if (running) "Stop sharing" else "Start sharing", color = if (running) IOS.Red else IOS.Green, modifier = Modifier.fillMaxWidth()) {
+                            if (running) PhoneServer.stop(ctx) else { Prefs.serverFiles.value = true; PhoneServer.start(ctx) }
+                        }
+                    }
+                }
+            }
+            item {
+                GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                    SettingRow(Icons.Rounded.Folder, IOS.Blue, "Share files", if (Perms.hasAllFiles(ctx)) "Whole phone storage" else "Only the Heros Server folder (allow all files access to share everything)") {
+                        IosSwitch(files, { Prefs.serverFiles.value = it })
+                    }
+                    SettingRow(Icons.Rounded.SmartToy, IOS.Purple, "AI relay", "Lets opencode and other tools use the AI from AI Chat at /v1") {
+                        IosSwitch(ai, { Prefs.serverAi.value = it })
+                    }
+                }
+            }
+        }
+
+        if (tab == 1) {
+            item {
+                GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+                    Text("opencode on this phone", color = g.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Three taps. Heros types the commands into Termux for you.", color = g.subtext, fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+                    SetupStep(1, "Get Termux", if (termux) "Installed" else "Free, from F-Droid", termux) { Perms.openUrl(ctx, "https://f-droid.org/packages/com.termux/") }
+                    SetupStep(2, "Let Heros use Termux", if (termuxPerm) "Allowed" else "Tap to copy one line, paste it in Termux, press Enter, then come back", termuxPerm) {
+                        copy(ctx, "termux setup", com.baryal.invention.core.Termux.SETUP_LINE)
+                        ctx.packageManager.getLaunchIntentForPackage("com.termux")?.let { ctx.startActivity(it) }
+                        if (!termuxPerm) permLauncher.launch(com.baryal.invention.core.Termux.PERMISSION)
+                    }
+                    SetupStep(3, "Install opencode", "Takes a few minutes the first time", false) { termuxRun(com.baryal.invention.core.Termux.INSTALL_OPENCODE) }
                     Spacer(Modifier.height(10.dp))
-                }
-                GlassButton(if (running) "Stop server" else "Start server", color = if (running) IOS.Red else IOS.Green, modifier = Modifier.fillMaxWidth()) {
-                    if (running) PhoneServer.stop(ctx) else PhoneServer.start(ctx)
+                    GlassButton("Start opencode", color = IOS.Purple, modifier = Modifier.fillMaxWidth()) { termuxRun(com.baryal.invention.core.Termux.START_OPENCODE) }
+                    Text(
+                        "In opencode, type /connect to sign in to a provider, or use your Heros AI below.",
+                        color = g.subtext, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
-        }
-        item {
-            GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
-                SettingRow(Icons.Rounded.Folder, IOS.Blue, "Share files", if (Perms.hasAllFiles(ctx)) "Browse, download and upload your phone's files from a browser" else "Shares the Heros Server folder (allow all files access to share everything)") {
-                    IosSwitch(files, { Prefs.serverFiles.value = it })
-                }
-                SettingRow(Icons.Rounded.SmartToy, IOS.Purple, "AI relay", "OpenAI-compatible endpoint at /v1 using the AI set up in AI Chat") {
-                    IosSwitch(ai, { Prefs.serverAi.value = it })
-                }
-                Text("Set up your AI provider in AI Chat → gear icon.", color = IOS.Blue, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp).clickableNoRipple { onPage(ToolPage.AI) })
-            }
-        }
-        item {
-            SectionLabel("Use opencode with your phone's AI")
-            GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                Text(
-                    "opencode is a terminal AI coding agent. On your PC (or in Termux), add this provider to opencode.json, with the AI relay switched on:",
-                    color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
-                )
-                val cfg = """{
+            item {
+                SectionLabel("Use your Heros AI in opencode")
+                GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                    Text("Turn on the AI relay (Share files tab) and start sharing, then copy this into ~/.config/opencode/opencode.json:", color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp)
+                    val host = if (tab == 1) "127.0.0.1" else (ip ?: "PHONE-IP")
+                    val cfg = """{
   "${'$'}schema": "https://opencode.ai/config.json",
   "provider": {
     "heros": {
       "npm": "@ai-sdk/openai-compatible",
       "name": "Heros phone",
-      "options": { "baseURL": "http://${ip ?: "PHONE-IP"}:$port/v1", "apiKey": "$token" },
+      "options": { "baseURL": "http://$host:$port/v1", "apiKey": "$token" },
       "models": { "${Prefs.aiModel.value}": {} }
     }
   }
 }"""
-                CodeBox(cfg) { copy(ctx, "opencode config", cfg) }
-            }
-        }
-        item {
-            SectionLabel("Run opencode on this phone (Termux)")
-            GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                Text(
-                    "Plain Termux installs of opencode often break, so these steps run it inside a small Ubuntu.",
-                    color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
-                )
-                listOf(
-                    "1. Install Termux from F-Droid, then in Termux:" to "pkg update && pkg install -y proot-distro && proot-distro install ubuntu",
-                    "2. Enter Ubuntu and install opencode:" to "proot-distro login ubuntu\napt update && apt install -y curl\ncurl -fsSL https://opencode.ai/install | bash",
-                    "3. Start it:" to "opencode",
-                ).forEach { (label, cmd) ->
-                    Text(label, color = g.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-                    CodeBox(cmd) { copy(ctx, "command", cmd) }
+                    CodeBox(cfg) { copy(ctx, "opencode config", cfg) }
+                    Text("Running opencode on a PC instead? Replace 127.0.0.1 with ${ip ?: "your phone's IP"}.", color = g.subtext, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
-                Spacer(Modifier.height(10.dp))
-                GlassButton("Get Termux (F-Droid)", filled = false) { Perms.openUrl(ctx, "https://f-droid.org/packages/com.termux/") }
             }
         }
-        item {
-            SectionLabel("Reach your phone from anywhere (Cloudflare)")
-            GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                Text(
-                    "A free Cloudflare quick tunnel gives the server a public https link, no account needed. Start the server here, then in Termux run:",
-                    color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
-                )
-                val cmd = "pkg install -y cloudflared\ncloudflared tunnel --url http://localhost:$port"
-                CodeBox(cmd) { copy(ctx, "command", cmd) }
-                Text(
-                    "Cloudflared prints a https://…trycloudflare.com link. Add ?k=$token to the end to open it. Anyone with the full link and code can reach your files, so stop the server when you're done.",
-                    color = g.subtext, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp),
-                )
+
+        if (tab == 2) {
+            item {
+                GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+                    Text("Reach your phone from anywhere", color = g.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "A free Cloudflare quick tunnel gives your Phone Server a public https link. No account needed.",
+                        color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SetupStep(1, "Start the Phone Server", if (running) "Running" else "Tap to start", running) { PhoneServer.start(ctx) }
+                    SetupStep(2, "Termux ready", if (termux && termuxPerm) "Ready" else "Do steps 1 and 2 in the opencode tab", termux && termuxPerm) { tab = 1 }
+                    Spacer(Modifier.height(10.dp))
+                    GlassButton("Create public link", icon = Icons.Rounded.Dns, color = IOS.Orange, modifier = Modifier.fillMaxWidth()) {
+                        if (!running) PhoneServer.start(ctx)
+                        termuxRun(com.baryal.invention.core.Termux.tunnel(port))
+                    }
+                    Text(
+                        "Termux shows a https://….trycloudflare.com link. Open it with ?k=$token on the end. Anyone with the link and code can open your files, so stop the server when you're done.",
+                        color = g.subtext, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 10.dp),
+                    )
+                    GlassButton("Copy access code", filled = false, modifier = Modifier.padding(top = 8.dp)) { copy(ctx, "code", token) }
+                }
             }
         }
+
         if (log.isNotEmpty()) item {
             SectionLabel("Activity")
             GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
-                Text(log.takeLast(15).joinToString("\n"), color = g.subtext, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text(log.takeLast(12).joinToString("\n"), color = g.subtext, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
             }
+        }
+    }
+}
+
+@Composable
+private fun SetupStep(n: Int, title: String, sub: String, done: Boolean, onClick: () -> Unit) {
+    val g = LocalGlass.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.clip(RoundedCornerShape(50)).background(if (done) IOS.Green else IOS.Blue).padding(horizontal = 10.dp, vertical = 4.dp),
+        ) { Text(if (done) "✓" else "$n", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = g.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(sub, color = g.subtext, fontSize = 12.sp, lineHeight = 16.sp)
         }
     }
 }

@@ -15,12 +15,13 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.baryal.invention"
+        applicationId = "com.heroz.app"
         minSdk = 26
         targetSdk = 36
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
         buildConfigField("String", "SIGNATURE_URL", "\"$signatureUrl\"")
+        buildConfigField("String", "PRESENCE_URL", "\"${(project.findProperty("presenceUrl") as String?) ?: ""}\"")
     }
 
     flavorDimensions += "store"

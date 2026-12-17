@@ -97,8 +97,7 @@ base64 -w 0 upload.jks > upload.b64
 **Target audience:** 13+ (not designed for children).
 
 **Data safety** (answer exactly like this):
-- Does your app collect or share any of the required user data types? → **No**
-  (Everything is processed on the device. Nothing is sent to you or anyone else.)
+- Does your app collect or share any of the required user data types? → **Yes**, only: **Device or other IDs** (a random install ID for the live user count). Collected, not shared, not linked to the user, processed ephemerally, optional (users can turn it off), purpose: **Analytics**.
 - Is all user data encrypted in transit? → **Yes**
 - Do you provide a way for users to request deletion? → Not applicable: no data is collected.
 

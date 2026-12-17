@@ -2,6 +2,9 @@ package com.baryal.invention.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -130,9 +133,43 @@ fun PerformanceScreen(onTool: (ToolPage) -> Unit) {
                     )
                 }
                 if (ready) {
+                    val forced by FpsMonitor.forcedApp.collectAsState()
+                    var picking by remember { mutableStateOf(false) }
                     Spacer(Modifier.height(10.dp))
-                    GlassButton("FPS not right? Run a check", filled = false) {
-                        scope.launch { diag = FpsMonitor.diagnostics() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton(if (forced == null) "Auto: app in front" else "Measuring: ${forced!!.substringAfterLast('.')}", filled = false) { picking = true }
+                        GlassButton("Run a check", filled = false) { scope.launch { diag = FpsMonitor.diagnostics() } }
+                    }
+                    Text(
+                        "If a game shows the wrong FPS, pick it here, open the game and keep the floating meter on.",
+                        color = g.subtext, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
+                    )
+                    if (picking) {
+                        @Suppress("DEPRECATION")
+                        val apps = remember {
+                            val pm = ctx.packageManager
+                            pm.getInstalledApplications(0).filter { pm.getLaunchIntentForPackage(it.packageName) != null && it.packageName != ctx.packageName }
+                                .map { it.packageName to it.loadLabel(pm).toString() }.sortedBy { it.second.lowercase() }
+                        }
+                        androidx.compose.ui.window.Dialog(onDismissRequest = { picking = false }) {
+                            androidx.compose.foundation.lazy.LazyColumn(
+                                Modifier.fillMaxWidth().androidxHeight(520).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                                    .background(if (g.dark) androidx.compose.ui.graphics.Color(0xFF151517) else androidx.compose.ui.graphics.Color.White).padding(12.dp)
+                            ) {
+                                item {
+                                    Text("Auto (app in front)", color = IOS.Blue, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.fillMaxWidth().clickableNoRipple { FpsMonitor.forcedApp.value = null; picking = false }.padding(10.dp))
+                                }
+                                items(apps.size) { idx ->
+                                    val (p, label) = apps[idx]
+                                    Row(Modifier.fillMaxWidth().clickableNoRipple { FpsMonitor.forcedApp.value = p; picking = false }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        AppIcon(p, 34.dp)
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(label, color = g.text, fontSize = 15.sp)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -278,6 +315,8 @@ private fun StatLine(icon: androidx.compose.ui.graphics.vector.ImageVector, colo
         }
     }
 }
+
+private fun Modifier.androidxHeight(dp: Int) = this.then(Modifier.heightIn(max = dp.dp))
 
 private fun Modifier.padding8() = this.then(Modifier.padding(bottom = 10.dp))
 private fun Modifier.padding8Start() = this.then(Modifier.padding(start = 8.dp))

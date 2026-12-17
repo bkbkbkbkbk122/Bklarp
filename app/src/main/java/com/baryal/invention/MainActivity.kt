@@ -32,6 +32,7 @@ import com.baryal.invention.core.Prefs
 import com.baryal.invention.ui.screens.TERMS_VERSION
 import com.baryal.invention.ui.screens.WelcomeScreen
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.baryal.invention.core.Notifications
@@ -124,6 +125,16 @@ fun AppRoot() {
     val openTool: (ToolPage) -> Unit = { p ->
         toolPage = p.name
         tab = Tabs.TOOLS
+    }
+    // live user counter while the app is on screen
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(Unit) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                com.baryal.invention.core.Presence.ping()
+                kotlinx.coroutines.delay(60_000)
+            }
+        }
     }
     val shared by Inbox.sharedLink.collectAsState()
     LaunchedEffect(shared) {

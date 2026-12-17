@@ -63,6 +63,9 @@ object Prefs {
     val serverFiles = BoolPref("server_files", true)
     val serverAi = BoolPref("server_ai", false)
 
+    val installId = StringPref("install_id", "")
+    val showOnline = BoolPref("show_online", true)
+
     val gameClear = BoolPref("game_clear", true)
     val gameDnd = BoolPref("game_dnd", false)
     val gameHz = BoolPref("game_hz", true)

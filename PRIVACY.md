@@ -26,6 +26,8 @@ The app connects to the internet only for these features:
 - **TikTok saver** (GitHub version only): when you share or paste a TikTok link, the link is sent to tikwm.com, a public download service, to get the video and song files. tikwm.com may see your IP address and the link. Files are saved only on your phone.
 - **QR scanner**: uses Google Play services' code scanner, which processes the camera image on your device. See Google's privacy policy.
 
+- **Live user count**: while Heros is open, it sends a random ID (made on your phone, not linked to you) once a minute to a counter server on Cloudflare, which returns how many people are using Heros right now. IDs are kept in memory for about 2 minutes and never stored. You can turn this off in Tools → Appearance.
+
 No personal data is sent to the developer.
 
 ## 3. Permissions

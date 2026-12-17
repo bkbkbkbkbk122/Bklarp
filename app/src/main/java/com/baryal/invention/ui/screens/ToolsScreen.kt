@@ -279,10 +279,12 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
         }
     }
     item {
+        val ctx = LocalContext.current
         SectionLabel("Device")
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
             SettingRow(Icons.Rounded.PhoneAndroid, IOS.Indigo, "Device Info", "Specs, battery health, storage", onClick = { onPage(ToolPage.DEVICE_INFO) }) { Arrow() }
             SettingRow(Icons.Rounded.Sensors, IOS.Pink, "Hardware Test", "Screen, touch, vibration, flashlight, level", onClick = { onPage(ToolPage.HW_TEST) }) { Arrow() }
+            SettingRow(Icons.Rounded.Build, IOS.Orange, "Mod apps (LSPatch)", "Add Xposed modules to apps without root, works with Shizuku. Opens the LSPatch project", onClick = { Perms.openUrl(ctx, "https://github.com/LSPosed/LSPatch/releases") }) { Arrow() }
             SettingRow(Icons.Rounded.Handyman, IOS.Purple, "Utilities", "Passwords, file check, Quick Settings tiles", onClick = { onPage(ToolPage.UTILITIES) }) { Arrow() }
             SettingRow(Icons.Rounded.Palette, IOS.Pink, "Appearance", "Black, liquid or light theme and app font", onClick = { onPage(ToolPage.APPEARANCE) }) { Arrow() }
         }
@@ -565,6 +567,15 @@ private fun LazyListScope.appearancePage(onBack: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 val modes = listOf(3, 1, 2, 0)
                 Segmented(listOf("Black", "Liquid", "Light", "Auto"), modes.indexOf(mode).coerceAtLeast(0), { Prefs.themeMode.value = modes[it] })
+            }
+        }
+    }
+    item {
+        val show by Prefs.showOnline.flow.collectAsState()
+        SectionLabel("Live user count")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.Insights, IOS.Green, "Show people online", "Sends an anonymous random ID once a minute while Heros is open") {
+                IosSwitch(show, { Prefs.showOnline.value = it })
             }
         }
     }

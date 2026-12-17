@@ -16,7 +16,7 @@ object ShellCmd {
     val PROTECTED = setOf(
         "android", "com.android.systemui", "com.android.settings", "com.android.phone",
         "com.android.providers.settings", "com.android.shell", "moe.shizuku.privileged.api",
-        "com.baryal.invention", "com.google.android.gms", "com.android.packageinstaller",
+        "com.heroz.app", "com.google.android.gms", "com.android.packageinstaller",
         "com.google.android.packageinstaller", "com.android.permissioncontroller",
         "com.google.android.permissioncontroller",
     )

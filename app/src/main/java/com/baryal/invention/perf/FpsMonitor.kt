@@ -39,6 +39,9 @@ object FpsMonitor {
     private val _app = MutableStateFlow<String?>(null)
     val app: StateFlow<String?> = _app
 
+    /** Set to measure a specific app instead of whatever is in front. */
+    val forcedApp = MutableStateFlow<String?>(null)
+
     private val counterRegex = Regex("""Parcel\(\s*([0-9a-fA-F]+)""")
     private val pkgRegex = Regex("""(?:mCurrentFocus|mFocusedApp|mFocusedWindow|topResumedActivity|mResumedActivity)[^\n]*?\s([a-zA-Z][\w.]+)/""")
 
@@ -73,14 +76,18 @@ object FpsMonitor {
         val now = SystemClock.elapsedRealtime()
         if (pkg == layerCachePkg && now - layerCacheTime < 5000) return layerCache
         val out = Shell.execBlocking("dumpsys SurfaceFlinger --list") ?: return emptyList()
-        val all = out.lines().map { it.trim() }.filter { it.contains(pkg) && !it.contains("Background for") }
+        val short = pkg.substringAfterLast('.')
+        val all = out.lines().map { it.trim() }.filter { l ->
+            (l.contains(pkg) || (l.startsWith("SurfaceView") && l.contains(short))) &&
+                !l.contains("Background for") && !l.startsWith("Bounds for") && !l.contains("Letterbox")
+        }
         // SurfaceView layers carry game frames; BLAST layers carry the real buffers on Android 12+
         val ranked = all.sortedByDescending { n ->
             (if (n.startsWith("SurfaceView")) 4 else 0) + (if (n.contains("BLAST")) 2 else 0) + (if (n.contains("/")) 1 else 0)
         }
         layerCachePkg = pkg
         layerCacheTime = now
-        layerCache = ranked.take(4)
+        layerCache = ranked.take(6)
         return layerCache
     }
 
@@ -117,6 +124,35 @@ object FpsMonitor {
         return res
     }
 
+    private var tsEnabled = false
+    private val tsPrev = HashMap<String, Pair<Long, Long>>()
+
+    /** SurfaceFlinger TimeStats: total frames per layer (works on many Android 11+ phones where others fail). */
+    private fun timeStatsFps(pkg: String): Float? {
+        if (!tsEnabled) {
+            Shell.execBlocking("dumpsys SurfaceFlinger --timestats -enable")
+            tsEnabled = true
+        }
+        val out = Shell.execBlocking("dumpsys SurfaceFlinger --timestats -dump -maxlayers 8") ?: return null
+        var best: Float? = null
+        val now = SystemClock.elapsedRealtime()
+        var layer: String? = null
+        for (line in out.lines()) {
+            val t = line.trim()
+            if (t.startsWith("layerName")) layer = t.substringAfter("=").trim()
+            if (t.startsWith("totalFrames") && layer != null && layer.contains(pkg)) {
+                val total = t.substringAfter("=").trim().toLongOrNull() ?: continue
+                val prev = tsPrev[layer]
+                tsPrev[layer] = total to now
+                if (prev != null && now > prev.second && total >= prev.first) {
+                    val f = (total - prev.first) * 1000f / (now - prev.second)
+                    if (best == null || f > best) best = f
+                }
+            }
+        }
+        return best
+    }
+
     private fun readCounter(): Long? {
         val out = Shell.execBlocking("service call SurfaceFlinger 1013") ?: return null
         return counterRegex.find(out)?.groupValues?.get(1)?.toLongOrNull(16)
@@ -139,8 +175,8 @@ object FpsMonitor {
                 continue
             }
             val now = SystemClock.elapsedRealtime()
-            if (now - pkgCheck > 3000) {
-                pkg = focusedPackage()
+            if (now - pkgCheck > 3000 || forcedApp.value != null) {
+                pkg = forcedApp.value ?: focusedPackage()
                 _app.value = pkg
                 pkgCheck = now
             }
@@ -149,10 +185,10 @@ object FpsMonitor {
             // 1) per-app layer timestamps
             val p = pkg
             if (p != null && layerFails < 6) {
+                // games can draw on several layers: take the busiest one
                 for (layer in layersFor(p)) {
-                    val f = layerFps(layer)
-                    if (f != null && f > 0f) { value = f; break }
-                    if (f == 0f && value == null) value = 0f
+                    val f = layerFps(layer) ?: continue
+                    if (value == null || f > value) value = f
                 }
                 if (value == null) layerFails++ else { layerFails = 0; _method.value = Method.LAYER }
             }
@@ -172,7 +208,15 @@ object FpsMonitor {
                     prevCount = null
                 }
             }
-            // 3) the app's own renderer stats
+            // 3) SurfaceFlinger TimeStats
+            if ((value == null || value == 0f) && p != null) {
+                val f = timeStatsFps(p)
+                if (f != null && (value == null || f > 0f)) {
+                    value = f
+                    _method.value = Method.LAYER
+                }
+            }
+            // 4) the app's own renderer stats
             if ((value == null || value == 0f) && p != null) {
                 val f = gfxFps(p)
                 if (f != null && (value == null || f > 0f)) {
