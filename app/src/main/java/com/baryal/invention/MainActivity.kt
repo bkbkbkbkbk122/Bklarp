@@ -141,7 +141,7 @@ fun AppRoot() {
         ) { t ->
             when (t) {
                 Tabs.HOME -> HomeScreen(onTab = { tab = it }, onTool = openTool)
-                Tabs.SHIELD -> ShieldScreen(onFileCheck = { openTool(ToolPage.FILE_CHECK) })
+                Tabs.SHIELD -> ShieldScreen(onFileCheck = { openTool(ToolPage.FILE_CHECK) }, onRisk = { openTool(ToolPage.RISK) })
                 Tabs.SPEED -> PerformanceScreen(onTool = openTool)
                 Tabs.TIKTOK -> com.baryal.invention.ui.screens.TikTokScreen()
                 else -> ToolsScreen(

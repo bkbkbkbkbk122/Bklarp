@@ -236,34 +236,60 @@ class ClickerService : Service() {
         }
     }
 
+    private fun noEngine(): Boolean {
+        if (Shell.isReady || TapService.enabled) return false
+        Toast.makeText(this, "Connect Shizuku, or turn on Accessibility mode in Heros → Auto Clicker", Toast.LENGTH_LONG).show()
+        return true
+    }
+
     /**
-     * Runs the taps inside one background shell loop (much faster than one command per tap).
-     * At 0 ms, several loops run side by side for the highest speed your phone allows.
+     * Accessibility mode taps directly (fastest). Shizuku mode runs the taps in one background
+     * shell loop, and falls back to one command per tap if that loop can't start.
      */
     private fun startClicking() {
-        if (!Shell.isReady) {
-            Toast.makeText(this, "The auto clicker needs Shizuku. Open Heros → Tools → Shizuku", Toast.LENGTH_LONG).show()
-            return
-        }
+        if (noEngine()) return
         val pts = points()
         if (pts.isEmpty()) return
         setTargetsTouchable(false)
         playBtn?.text = "■"
-        val interval = Prefs.clickInterval.value.coerceAtLeast(0)
+        val interval = Prefs.clickInterval.value.coerceAtLeast(0).toLong()
         val limit = Prefs.clickRepeat.value
-        val pause = if (interval > 0) "; sleep " + String.format(java.util.Locale.US, "%.3f", interval / 1000.0) else ""
-        val taps = pts.joinToString("; ") { (x, y) -> "input tap $x $y$pause" }
-        val body = if (limit == 0) "while true; do $taps; done" else "i=0; while [ \$i -lt $limit ]; do $taps; i=\$((i+1)); done"
-        val lanes = if (interval == 0 && limit == 0) 3 else 1
-        val launch = (1..lanes).joinToString(" ") { "sh -c ${com.baryal.invention.core.ShellCmd.q(body)} herosclick >/dev/null 2>&1 &" }
         job = scope.launch {
-            Shell.exec("pkill -f '[h]erosclick'; $launch")
-            delay(1500)
-            // watch the loop; when it finishes (or is killed) reset the button
-            while (isActive) {
-                val alive = Shell.exec("pgrep -f '[h]erosclick'").orEmpty().isNotBlank()
-                if (!alive) break
-                delay(1000)
+            val a11y = TapService.instance
+            if (a11y != null) {
+                var rounds = 0
+                while (isActive && (limit == 0 || rounds < limit)) {
+                    for ((x, y) in pts) {
+                        if (!isActive) break
+                        TapService.instance?.tap(x, y) ?: break
+                        if (interval > 0) delay(interval) else kotlinx.coroutines.yield()
+                    }
+                    rounds++
+                }
+            } else {
+                val pause = if (interval > 0) "; sleep " + String.format(java.util.Locale.US, "%.3f", interval / 1000.0) else ""
+                val taps = pts.joinToString("; ") { (x, y) -> "input tap $x $y$pause" }
+                val body = if (limit == 0) "while true; do $taps; done" else "i=0; while [ \$i -lt $limit ]; do $taps; i=\$((i+1)); done"
+                val lanes = if (interval == 0L && limit == 0) 3 else 1
+                // Kill old loops in a separate command (doing both at once made the command kill itself)
+                Shell.exec("pkill -f '[h]erosclick'")
+                Shell.exec((1..lanes).joinToString(" ") { "sh -c ${com.baryal.invention.core.ShellCmd.q(body)} herosclick >/dev/null 2>&1 &" })
+                delay(800)
+                val started = Shell.exec("pgrep -f '[h]erosclick'").orEmpty().isNotBlank()
+                if (started) {
+                    while (isActive && Shell.exec("pgrep -f '[h]erosclick'").orEmpty().isNotBlank()) delay(1000)
+                } else {
+                    // Fallback: one tap command at a time
+                    var rounds = 0
+                    while (isActive && (limit == 0 || rounds < limit)) {
+                        for ((x, y) in pts) {
+                            if (!isActive) break
+                            Shell.exec("input tap $x $y")
+                            if (interval > 0) delay(interval)
+                        }
+                        rounds++
+                    }
+                }
             }
             playBtn?.text = "▶"
             setTargetsTouchable(true)
@@ -317,10 +343,7 @@ class ClickerService : Service() {
     @SuppressLint("SetTextI18n")
     private fun runMacro(index: Int) {
         val macro = Macros.load().getOrNull(index) ?: run { stopSelf(); return }
-        if (!Shell.isReady) {
-            Toast.makeText(this, "Macros need Shizuku", Toast.LENGTH_LONG).show()
-            stopSelf(); return
-        }
+        if (noEngine()) { stopSelf(); return }
         val m = wm ?: return
         val stopPill = TextView(this).apply {
             text = "■  Stop \"${macro.name}\""
@@ -343,8 +366,7 @@ class ClickerService : Service() {
             while (isActive && (macro.repeat == 0 || round < macro.repeat)) {
                 for (step in macro.steps) {
                     if (!isActive) break
-                    val cmd = step.command()
-                    if (cmd == null) delay(step.ms.toLong()) else Shell.exec(cmd)
+                    runStep(step)
                     delay(macro.gapMs.toLong())
                 }
                 round++
@@ -352,6 +374,26 @@ class ClickerService : Service() {
             Toast.makeText(this@ClickerService, "Macro finished", Toast.LENGTH_SHORT).show()
             stopSelf()
         }
+    }
+
+    private suspend fun runStep(step: Step) {
+        if (step.type == StepType.WAIT) { delay(step.ms.toLong()); return }
+        if (step.type == StepType.APP) {
+            packageManager.getLaunchIntentForPackage(step.text)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+        }
+        val a = TapService.instance
+        if (a != null) {
+            when (step.type) {
+                StepType.TAP -> { a.tap(step.x, step.y); return }
+                StepType.SWIPE -> { a.swipe(step.x, step.y, step.x2, step.y2, step.ms); return }
+                StepType.BACK -> { a.back(); return }
+                StepType.HOME -> { a.home(); return }
+                StepType.RECENTS -> { a.recents(); return }
+                StepType.TEXT -> if (a.typeText(step.text)) return
+                else -> Unit
+            }
+        }
+        step.command()?.let { Shell.exec(it) }
     }
 
     override fun onDestroy() {

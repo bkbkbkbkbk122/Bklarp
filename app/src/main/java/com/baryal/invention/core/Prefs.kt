@@ -48,6 +48,21 @@ object Prefs {
     val macros = StringPref("macros", "")
     val islandAutoAlign = BoolPref("island_auto", true)
 
+    val vtKey = StringPref("vt_key", "")
+    val vtCache = StringPref("vt_cache", "{}")
+
+    val aiProvider = IntPref("ai_provider", 0)
+    val aiBase = StringPref("ai_base", "https://openrouter.ai/api/v1")
+    val aiKey = StringPref("ai_key", "")
+    val aiModel = StringPref("ai_model", "openrouter/auto")
+    val aiSystem = StringPref("ai_system", "You are a helpful assistant inside the Heros app. Be clear and concise.")
+    val cfAccount = StringPref("cf_account", "")
+
+    val serverPort = IntPref("server_port", 8080)
+    val serverToken = StringPref("server_token", "")
+    val serverFiles = BoolPref("server_files", true)
+    val serverAi = BoolPref("server_ai", false)
+
     val gameClear = BoolPref("game_clear", true)
     val gameDnd = BoolPref("game_dnd", false)
     val gameHz = BoolPref("game_hz", true)

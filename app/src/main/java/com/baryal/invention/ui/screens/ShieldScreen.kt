@@ -1,5 +1,7 @@
 package com.baryal.invention.ui.screens
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -73,7 +75,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
-fun ShieldScreen(onFileCheck: () -> Unit = {}) {
+fun ShieldScreen(onFileCheck: () -> Unit = {}, onRisk: () -> Unit = {}) {
     val ctx = LocalContext.current
     val g = LocalGlass.current
     val scope = rememberCoroutineScope()
@@ -182,6 +184,49 @@ fun ShieldScreen(onFileCheck: () -> Unit = {}) {
                         ScanRepository.dismiss(f.target)
                     },
                 )
+            }
+        }
+
+        item {
+            var keyText by remember { mutableStateOf(Prefs.vtKey.value) }
+            var testResult by remember { mutableStateOf<String?>(null) }
+            SectionLabel("Stronger scanning")
+            GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                SettingRow(Icons.Rounded.CloudDownload, IOS.Blue, "VirusTotal check", if (Prefs.vtKey.value.isBlank()) "Add your free key to check apps against 70+ antivirus engines" else "On: apps from outside stores are checked with 70+ engines") {}
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = keyText, onValueChange = { keyText = it.trim() }, singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = g.text, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(IOS.Blue),
+                        modifier = Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(g.chip).padding(12.dp),
+                        decorationBox = { inner -> if (keyText.isEmpty()) Text("Paste API key", color = g.subtext, fontSize = 13.sp); inner() },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    GlassButton("Save", filled = false) {
+                        Prefs.vtKey.value = keyText
+                        Toast.makeText(ctx, if (keyText.isBlank()) "Key removed" else "Saved. Run a scan to use it", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                Text(
+                    "Get a free key: sign up at virustotal.com, then open your profile → API key. Only file fingerprints are sent, never your files.",
+                    color = g.subtext, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp).clickableNoRipple { Perms.openUrl(ctx, "https://www.virustotal.com/gui/join-us") },
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassButton("Test the scanner", filled = false) {
+                        testResult = try {
+                            val bytes = com.baryal.invention.security.Signatures.eicar.toByteArray(Charsets.ISO_8859_1)
+                            val f = java.io.File(ctx.cacheDir, "eicar-test.txt").apply { writeBytes(bytes) }
+                            val found = com.baryal.invention.security.Scanner.scanOneFile(ctx, f)
+                            f.delete()
+                            if (found != null && found.verdict == Verdict.THREAT) "Working: the harmless EICAR test virus was detected."
+                            else "The test file wasn't detected. Update signatures and try again."
+                        } catch (e: Exception) { "Test failed: ${e.message}" }
+                    }
+                    GlassButton("App risk report", filled = false) { onRisk() }
+                }
+                testResult?.let { Text(it, color = if (it.startsWith("Working")) IOS.Green else IOS.Orange, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             }
         }
 

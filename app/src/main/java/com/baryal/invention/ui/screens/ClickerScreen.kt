@@ -82,20 +82,38 @@ fun ClickerScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
     var macros by remember { mutableStateOf(Macros.load()) }
     var editing by remember { mutableStateOf<Pair<Int, Macro>?>(null) }
 
+    val resume = com.baryal.invention.ui.components.rememberResumeTick()
+    val a11y = remember(resume) { com.baryal.invention.clicker.TapService.enabled }
+    var showA11yInfo by remember { mutableStateOf(false) }
+
     fun needs(): Boolean {
-        if (!ready) { Toast.makeText(ctx, "Connect Shizuku first", Toast.LENGTH_SHORT).show(); onPage(ToolPage.SHIZUKU); return false }
+        if (!ready && !a11y) {
+            Toast.makeText(ctx, "Connect Shizuku or turn on Accessibility mode first", Toast.LENGTH_LONG).show()
+            return false
+        }
         if (!Perms.canOverlay(ctx)) { Perms.requestOverlay(ctx); return false }
         return true
     }
 
     ToolScaffold("Auto Clicker", "Taps and swipes for you, on repeat", onBack) {
-        if (!ready) {
-            item {
-                GlassCard(Modifier.fillMaxWidth(), tint = IOS.Orange, contentPadding = 14.dp) {
-                    Text("Needs Shizuku", color = g.text, fontWeight = FontWeight.SemiBold)
-                    Text("Taps are sent the same way ADB does it, so no accessibility permission is needed.", color = g.subtext, fontSize = 13.sp)
-                    Spacer(Modifier.height(8.dp))
-                    GlassButton("Set up Shizuku", color = IOS.Orange) { onPage(ToolPage.SHIZUKU) }
+        item {
+            GlassCard(Modifier.fillMaxWidth(), tint = if (ready || a11y) IOS.Green else IOS.Orange, contentPadding = 14.dp) {
+                Text(
+                    when {
+                        a11y -> "Ready: Accessibility mode (fastest)"
+                        ready -> "Ready: Shizuku mode"
+                        else -> "Pick how Heros taps for you"
+                    },
+                    color = g.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                )
+                Text(
+                    "Accessibility mode works without Shizuku and taps fastest. Shizuku mode uses ADB taps.",
+                    color = g.subtext, fontSize = 13.sp, lineHeight = 18.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!com.baryal.invention.BuildConfig.PLAY && !a11y) GlassButton("Accessibility mode", color = IOS.Green) { showA11yInfo = true }
+                    if (!ready) GlassButton("Shizuku", filled = false) { onPage(ToolPage.SHIZUKU) }
                 }
             }
         }
@@ -141,7 +159,7 @@ fun ClickerScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
                     if (running) GlassButton("Close", filled = false) { ClickerService.stop(ctx) }
                 }
                 Text(
-                    "▶ starts, ■ stops, + adds a point, − removes one, drag ⠿ to move the panel. Points are tapped in order. At 0 ms it taps as fast as Android allows, usually 10 to 30 taps a second depending on your phone.",
+                    "▶ starts, ■ stops, + adds a point, − removes one, drag ⠿ to move the panel. Points are tapped in order. At 0 ms Accessibility mode reaches roughly 30 to 60 taps a second; Shizuku mode about 10 to 30.",
                     color = g.subtext, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp),
                 )
             }
@@ -176,6 +194,26 @@ fun ClickerScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
                 }
             }
         }
+    }
+
+    if (showA11yInfo) {
+        AlertDialog(
+            onDismissRequest = { showA11yInfo = false },
+            title = { Text("Turn on Accessibility mode?") },
+            text = {
+                Text(
+                    "Heros uses Android's Accessibility service only to tap, swipe and type where you set your auto clicker points and macros. " +
+                        "It doesn't read, save or send anything on your screen.\n\nOn the next screen, open \"Heros auto clicker\" (it may be under Installed apps or Downloaded apps) and turn it on."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showA11yInfo = false
+                    Perms.openSettings(ctx, android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                }) { Text("Continue") }
+            },
+            dismissButton = { TextButton(onClick = { showA11yInfo = false }) { Text("Not now") } },
+        )
     }
 
     editing?.let { (index, macro) ->

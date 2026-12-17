@@ -53,6 +53,10 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Biotech
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.FormatBold
@@ -126,7 +130,7 @@ enum class ToolPage {
     TOOLBOX, APPS, TERMINAL,
     DEVICE_INFO, PRIVACY, CLEANER, HW_TEST, NET_TEST, UTILITIES,
     SECURITY, LINK, GAMES, SCREEN_TIME, QR, DOC_TERMS, DOC_PRIVACY, DOC_LICENSES,
-    FILE_CHECK, IPHONE, CODE, CLICKER, SPACE,
+    FILE_CHECK, IPHONE, CODE, CLICKER, SPACE, INSPECT, RISK, AI, SERVER,
 }
 
 /** Standard tool page: back button, big title, scrolling content. */
@@ -160,7 +164,7 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
         val toToolbox = { onPage(ToolPage.TOOLBOX) }
         when (p) {
             ToolPage.TOOLBOX -> ShizukuToolboxScreen(back, onPage)
-            ToolPage.APPS -> AppManagerScreen(toToolbox)
+            ToolPage.APPS -> AppManagerScreen(toToolbox) { pkg -> Inspect.target.value = pkg; onPage(ToolPage.INSPECT) }
             ToolPage.TERMINAL -> TerminalScreen(toToolbox)
             ToolPage.DEVICE_INFO -> DeviceInfoScreen(back)
             ToolPage.PRIVACY -> PrivacyScreen(back)
@@ -175,6 +179,10 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
             ToolPage.QR -> QrScreen(back, onPage)
             ToolPage.FILE_CHECK -> FileCheckScreen(back)
             ToolPage.CODE -> CodeScreen(back)
+            ToolPage.INSPECT -> InspectorScreen(back)
+            ToolPage.RISK -> RiskReportScreen(back, onPage)
+            ToolPage.AI -> AiChatScreen(back, onPage)
+            ToolPage.SERVER -> ServerScreen(back, onPage)
             ToolPage.CLICKER -> ClickerScreen(back, onPage)
             ToolPage.SPACE -> SpaceScreen(back, onPage)
             ToolPage.DOC_TERMS -> LegalScreen("TERMS.md", back)
@@ -229,6 +237,8 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
             SettingRow(Icons.Rounded.VerifiedUser, IOS.Green, "Security Checkup", "Your phone's safety score and fixes", onClick = { onPage(ToolPage.SECURITY) }) { Arrow() }
             SettingRow(Icons.Rounded.FindInPage, IOS.Teal, "File Checker", "What a file really is, and if it's dangerous", onClick = { onPage(ToolPage.FILE_CHECK) }) { Arrow() }
             SettingRow(Icons.Rounded.Link, IOS.Red, "Link Checker", "Spot scam and phishing links before you tap", onClick = { onPage(ToolPage.LINK) }) { Arrow() }
+            SettingRow(Icons.Rounded.Insights, IOS.Purple, "App Risk Report", "Every app scored by what it can do", onClick = { onPage(ToolPage.RISK) }) { Arrow() }
+            SettingRow(Icons.Rounded.Biotech, IOS.Blue, "App Inspector", "Trackers, permissions, components, signature of any app", onClick = { Inspect.target.value = null; onPage(ToolPage.INSPECT) }) { Arrow() }
             SettingRow(Icons.Rounded.PrivacyTip, IOS.Orange, "Privacy Check", "Which apps can use your camera, mic, location", onClick = { onPage(ToolPage.PRIVACY) }) { Arrow() }
         }
     }
@@ -244,6 +254,13 @@ private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
             SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Storage Cleaner", "Junk, big files, old APKs", onClick = { onPage(ToolPage.CLEANER) }) { Arrow() }
             SettingRow(Icons.Rounded.NetworkCheck, IOS.Teal, "Speed Test", "Ping, download, upload", onClick = { onPage(ToolPage.NET_TEST) }) { Arrow() }
             SettingRow(Icons.Rounded.TextFields, IOS.Purple, "Text & Font Changer", "Fancy fonts, system text size", onClick = { onPage(ToolPage.TEXT) }) { Arrow() }
+        }
+    }
+    item {
+        SectionLabel("AI & server")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.SmartToy, IOS.Purple, "AI Chat", "Use your own AI: Cloudflare, OpenRouter, OpenAI, Ollama", onClick = { onPage(ToolPage.AI) }) { Arrow() }
+            SettingRow(Icons.Rounded.Dns, IOS.Teal, "Phone Server", "Share files over Wi-Fi, AI relay, opencode & Cloudflare guide", onClick = { onPage(ToolPage.SERVER) }) { Arrow() }
         }
     }
     item {

@@ -141,7 +141,7 @@ fun AppIcon(pkg: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
 }
 
 @Composable
-fun AppManagerScreen(onBack: () -> Unit) {
+fun AppManagerScreen(onBack: () -> Unit, onInspect: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val g = LocalGlass.current
     val scope = rememberCoroutineScope()
@@ -235,14 +235,14 @@ fun AppManagerScreen(onBack: () -> Unit) {
     }
 
     selected?.let { a ->
-        AppActionsDialog(a, ready, onDismiss = { selected = null }, onChanged = { reloadTick++ })
+        AppActionsDialog(a, ready, onDismiss = { selected = null }, onChanged = { reloadTick++ }, onInspect = { selected = null; onInspect(a.pkg) })
     }
 }
 
 private data class AppAction(val label: String, val icon: ImageVector, val color: Color, val needsShell: Boolean = true, val run: () -> Unit)
 
 @Composable
-private fun AppActionsDialog(a: AppEntry, ready: Boolean, onDismiss: () -> Unit, onChanged: () -> Unit) {
+private fun AppActionsDialog(a: AppEntry, ready: Boolean, onDismiss: () -> Unit, onChanged: () -> Unit, onInspect: () -> Unit) {
     val ctx = LocalContext.current
     val g = LocalGlass.current
     val scope = rememberCoroutineScope()
@@ -280,6 +280,7 @@ private fun AppActionsDialog(a: AppEntry, ready: Boolean, onDismiss: () -> Unit,
                 add(AppAction("Open", Icons.Rounded.Launch, IOS.Blue, needsShell = false) { ctx.startActivity(intent); onDismiss() })
             }
         }
+        if (a.installed) add(AppAction("Inspect deeply", Icons.Rounded.Search, IOS.Purple, needsShell = false) { onInspect() })
         add(AppAction("App info", Icons.Rounded.Info, IOS.Indigo, needsShell = false) {
             ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.pkg}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         })

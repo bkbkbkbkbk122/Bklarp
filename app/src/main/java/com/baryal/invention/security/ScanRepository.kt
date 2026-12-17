@@ -49,12 +49,43 @@ object ScanRepository {
         ensureLoaded()
         _progress.value = ScanProgress("Starting", "", 0f)
         try {
-            val r = Scanner.scan(context, includeFiles) { _progress.value = it }
+            var r = Scanner.scan(context, includeFiles) { _progress.value = it }
+            if (VirusTotal.hasKey) r = r.copy(findings = r.findings + virusTotalPhase(context, r.findings.map { it.target }.toSet()))
             save(r)
             r
         } finally {
             _progress.value = null
         }
+    }
+
+    /** Checks apps installed from outside a store against VirusTotal (70+ antivirus engines). */
+    @Suppress("DEPRECATION")
+    private suspend fun virusTotalPhase(context: Context, already: Set<String>): List<Finding> {
+        val pm = context.packageManager
+        val apps = pm.getInstalledApplications(0).filter {
+            (it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 && it.packageName != context.packageName &&
+                it.packageName !in already && it.packageName !in Prefs.trustedApps.value && !Scanner.isFromStore(pm, it.packageName)
+        }.take(25)
+        val out = mutableListOf<Finding>()
+        apps.forEachIndexed { i, ai ->
+            val label = try { ai.loadLabel(pm).toString() } catch (_: Exception) { ai.packageName }
+            _progress.value = ScanProgress("Checking with VirusTotal", "$label (${i + 1}/${apps.size})", null)
+            val hash = Scanner.sha256(java.io.File(ai.sourceDir ?: return@forEachIndexed)) ?: return@forEachIndexed
+            val cached = VirusTotal.cached(hash)
+            val res = cached ?: try {
+                VirusTotal.lookup(hash).also { kotlinx.coroutines.delay(15_500) } // free key: 4 per minute
+            } catch (e: VirusTotal.RateLimited) {
+                kotlinx.coroutines.delay(61_000)
+                try { VirusTotal.lookup(hash) } catch (_: Exception) { null }
+            } catch (_: Exception) { null }
+            if (res != null && res.known) {
+                when {
+                    res.malicious >= 3 -> out += Finding(TargetKind.APP, label, ai.packageName, Verdict.THREAT, listOf("VirusTotal: ${VirusTotal.describe(res)}"))
+                    res.malicious >= 1 -> out += Finding(TargetKind.APP, label, ai.packageName, Verdict.SUSPICIOUS, listOf("VirusTotal: ${VirusTotal.describe(res)} (a few engines only, may be a false alarm)"))
+                }
+            }
+        }
+        return out
     }
 
     private fun save(r: ScanReport) {
