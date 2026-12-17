@@ -245,6 +245,10 @@ fun HardwareTestScreen(onBack: () -> Unit) {
                 SensorLine("Gyroscope", gyro?.let { "x %.2f  y %.2f  z %.2f".format(it[0], it[1], it[2]) })
                 SensorLine("Light", v(Sensor.TYPE_LIGHT)?.let { "${it[0].roundToInt()} lux" })
                 SensorLine("Proximity", v(Sensor.TYPE_PROXIMITY)?.let { "${it[0]} cm" })
+                if (acc != null) {
+                    Spacer(Modifier.height(10.dp))
+                    BubbleLevel(acc)
+                }
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Rounded.Explore, IOS.Teal, size = 28.dp)
                     Spacer(Modifier.width(10.dp))
@@ -259,6 +263,31 @@ fun HardwareTestScreen(onBack: () -> Unit) {
 
     if (screenTest) ScreenColorTest { screenTest = false }
     if (touchTest) MultiTouchTest { touchTest = false }
+}
+
+@Composable
+private fun BubbleLevel(acc: FloatArray) {
+    val g = LocalGlass.current
+    val tiltX = Math.toDegrees(kotlin.math.atan2(acc[0].toDouble(), acc[2].toDouble())).toFloat()
+    val tiltY = Math.toDegrees(kotlin.math.atan2(acc[1].toDouble(), acc[2].toDouble())).toFloat()
+    val level = kotlin.math.abs(tiltX) < 1.5f && kotlin.math.abs(tiltY) < 1.5f
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(120.dp)) {
+            val r = size.minDimension / 2
+            drawCircle(if (level) IOS.Green.copy(alpha = 0.25f) else g.chip, radius = r)
+            drawCircle(g.subtext.copy(alpha = 0.4f), radius = r * 0.18f, style = Stroke(2f))
+            val bx = center.x - (tiltX / 30f).coerceIn(-1f, 1f) * (r - r * 0.16f)
+            val by = center.y + (tiltY / 30f).coerceIn(-1f, 1f) * (r - r * 0.16f)
+            drawCircle(if (level) IOS.Green else IOS.Yellow, radius = r * 0.16f, center = Offset(bx, by))
+        }
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text(if (level) "Level ✓" else "Bubble level", color = if (level) IOS.Green else g.text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("Left/right ${"%.1f".format(tiltX)}°", color = g.subtext, fontSize = 13.sp)
+            Text("Front/back ${"%.1f".format(tiltY)}°", color = g.subtext, fontSize = 13.sp)
+            Text("Lay the phone flat on a surface", color = g.subtext, fontSize = 11.sp)
+        }
+    }
 }
 
 private fun compassDir(d: Int) = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[((d + 22) % 360) / 45]

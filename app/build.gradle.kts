@@ -12,15 +12,29 @@ val hasReleaseKey: Boolean = keystorePath != null && file(keystorePath).exists()
 
 android {
     namespace = "com.baryal.invention"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.baryal.invention"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
         buildConfigField("String", "SIGNATURE_URL", "\"$signatureUrl\"")
+    }
+
+    flavorDimensions += "store"
+    productFlavors {
+        // Sideload build for GitHub releases (APK)
+        create("github") {
+            dimension = "store"
+            buildConfigField("Boolean", "PLAY", "false")
+        }
+        // Google Play build (AAB). Hides features Play policy doesn't allow.
+        create("play") {
+            dimension = "store"
+            buildConfigField("Boolean", "PLAY", "true")
+        }
     }
 
     signingConfigs {
@@ -82,4 +96,8 @@ dependencies {
     // Shizuku: lets the app run ADB-level commands after you start Shizuku with wireless debugging
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+
+    // QR: Google's code scanner (no camera permission needed) + ZXing to create codes
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.zxing:core:3.5.3")
 }

@@ -19,6 +19,8 @@ object Signatures {
         private set
     @Volatile var packages: Set<String> = emptySet()
         private set
+    @Volatile var domains: Set<String> = emptySet()
+        private set
 
     private val _count = MutableStateFlow(0)
     val count: StateFlow<Int> = _count
@@ -41,13 +43,18 @@ object Signatures {
         val p = HashSet<String>()
         try { h += parse(context.assets.open("signatures/sha256.txt").bufferedReader().use { it.readText() }) } catch (_: Exception) {}
         try { p += parse(context.assets.open("signatures/packages.txt").bufferedReader().use { it.readText() }) } catch (_: Exception) {}
+        val d = HashSet<String>()
+        try { d += parse(context.assets.open("signatures/domains.txt").bufferedReader().use { it.readText() }) } catch (_: Exception) {}
+        val dd = File(context.filesDir, "sig_domains.txt")
+        if (dd.exists()) d += parse(dd.readText())
+        domains = d
         val dh = File(context.filesDir, "sig_sha256.txt")
         val dp = File(context.filesDir, "sig_packages.txt")
         if (dh.exists()) h += parse(dh.readText())
         if (dp.exists()) p += parse(dp.readText())
         hashes = h
         packages = p
-        _count.value = h.size + p.size
+        _count.value = h.size + p.size + d.size
         _lastUpdate.value = if (dh.exists()) dh.lastModified() else 0L
     }
 
@@ -62,6 +69,7 @@ object Signatures {
             val pkgs = download(base + "packages.txt")
             File(context.filesDir, "sig_sha256.txt").writeText(hashes)
             File(context.filesDir, "sig_packages.txt").writeText(pkgs)
+            try { File(context.filesDir, "sig_domains.txt").writeText(download(base + "domains.txt")) } catch (_: Exception) {}
             load(context)
             Result.success(_count.value)
         } catch (e: Exception) {

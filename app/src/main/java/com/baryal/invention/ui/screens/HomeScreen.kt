@@ -16,6 +16,9 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.Keyboard
@@ -176,6 +179,9 @@ fun HomeScreen(onTab: (Int) -> Unit, onTool: (ToolPage) -> Unit) {
                         } else FpsOverlayService.stop(ctx)
                     })
                 }
+                QuickRow(Icons.Rounded.VerifiedUser, IOS.Green, "Security Checkup", "Your phone's safety score") { onTool(ToolPage.SECURITY) }
+                QuickRow(Icons.Rounded.SportsEsports, IOS.Pink, "Game Booster", "Boost and launch games") { onTool(ToolPage.GAMES) }
+                QuickRow(Icons.Rounded.QrCodeScanner, IOS.Blue, "QR Scanner", "Scan codes, check links") { onTool(ToolPage.QR) }
                 QuickRow(Icons.Rounded.Build, IOS.Orange, "Shizuku Toolbox", "Ad blocker, app freezer, terminal & more") { onTool(ToolPage.TOOLBOX) }
                 QuickRow(Icons.Rounded.Keyboard, IOS.Blue, "iPhone keyboard", "Make your keyboard look like iOS") { onTool(ToolPage.KEYBOARD) }
                 QuickRow(Icons.Rounded.TextFields, IOS.Purple, "Text & font changer", "Fancy fonts that paste anywhere") { onTool(ToolPage.TEXT) }

@@ -170,7 +170,13 @@ class FpsOverlayService : Service() {
         }
         sb.append("● ")
         sb.setSpan(ForegroundColorSpan(dotColor), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        sb.append(if (fps != null) "${fps.roundToInt()} FPS" else "FPS needs Shizuku")
+        sb.append(
+            when {
+                fps != null -> "${fps.roundToInt()} FPS"
+                !com.baryal.invention.core.Shell.isReady -> "FPS needs Shizuku"
+                else -> "FPS …"
+            }
+        )
         sb.append("  ·  ${"%.1f".format(stats.batteryTempC)}°C")
         val maxMhz = stats.cpuMhz.maxOrNull()
         if (maxMhz != null) sb.append("  ·  ${"%.1f".format(maxMhz / 1000f)} GHz")

@@ -178,7 +178,7 @@ fun ShizukuToolboxScreen(onBack: () -> Unit, onPage: (ToolPage) -> Unit) {
             GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
                 SettingRow(Icons.Rounded.Apps, IOS.Blue, "App Manager", "Freeze, debloat, force stop, block background", onClick = { onPage(ToolPage.APPS) }) { Arrow() }
                 SettingRow(Icons.Rounded.Terminal, IOS.Green, "Terminal", "Run any ADB shell command", onClick = { onPage(ToolPage.TERMINAL) }) { Arrow() }
-                SettingRow(Icons.Rounded.InstallMobile, IOS.Purple, "Install APK silently", "Pick an APK, it installs with no prompts", onClick = {
+                if (!com.baryal.invention.BuildConfig.PLAY) SettingRow(Icons.Rounded.InstallMobile, IOS.Purple, "Install APK silently", "Pick an APK, it installs with no prompts", onClick = {
                     if (ready) apkPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream"))
                     else Toast.makeText(ctx, "Connect Shizuku first", Toast.LENGTH_SHORT).show()
                 }) { Arrow() }

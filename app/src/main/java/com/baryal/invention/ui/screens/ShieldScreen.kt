@@ -85,6 +85,7 @@ fun ShieldScreen() {
     val sigUpdated by Signatures.lastUpdate.collectAsState()
     val tick = rememberResumeTick()
     val hasFiles = remember(tick) { Perms.hasAllFiles(ctx) }
+    val requestFiles = rememberAllFilesRequester()
     var updating by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Finding?>(null) }
 
@@ -157,7 +158,7 @@ fun ShieldScreen() {
                     SettingRow(Icons.Rounded.Folder, IOS.Orange, "Allow file access", "Needed to scan all your files, downloads and APKs") {}
                     Spacer(Modifier.height(8.dp))
                     GlassButton("Allow", color = IOS.Orange, modifier = Modifier.fillMaxWidth()) {
-                        (ctx as? Activity)?.let { Perms.requestAllFiles(it) }
+                        requestFiles()
                     }
                 }
             }
@@ -191,6 +192,13 @@ fun ShieldScreen() {
                     IosSwitch(daily, { on ->
                         Prefs.dailyScan.value = on
                         if (on) ScanScheduler.schedule(ctx) else ScanScheduler.cancel(ctx)
+                    })
+                }
+                val guard by Prefs.installGuard.flow.collectAsState()
+                SettingRow(Icons.Rounded.VerifiedUser, IOS.Green, "Install Guard", "Checks new apps and downloads every 15 minutes") {
+                    IosSwitch(guard, { on ->
+                        Prefs.installGuard.value = on
+                        if (on) com.baryal.invention.security.WatchWorker.primeGuard(ctx)
                     })
                 }
                 SettingRow(

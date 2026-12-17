@@ -43,6 +43,14 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -111,6 +119,7 @@ enum class ToolPage {
     HUB, SHIZUKU, TEXT, KEYBOARD, APPEARANCE,
     TOOLBOX, APPS, TERMINAL,
     DEVICE_INFO, PRIVACY, CLEANER, HW_TEST, NET_TEST, UTILITIES,
+    SECURITY, LINK, GAMES, SCREEN_TIME, QR, DOC_TERMS, DOC_PRIVACY, DOC_LICENSES,
 }
 
 /** Standard tool page: back button, big title, scrolling content. */
@@ -152,6 +161,14 @@ fun ToolsScreen(page: ToolPage, onPage: (ToolPage) -> Unit) {
             ToolPage.HW_TEST -> HardwareTestScreen(back)
             ToolPage.NET_TEST -> NetworkTestScreen(back)
             ToolPage.UTILITIES -> UtilitiesScreen(back)
+            ToolPage.SECURITY -> SecurityCheckupScreen(back, onPage)
+            ToolPage.LINK -> LinkCheckerScreen(back)
+            ToolPage.GAMES -> GameBoosterScreen(back, onPage)
+            ToolPage.SCREEN_TIME -> ScreenTimeScreen(back)
+            ToolPage.QR -> QrScreen(back, onPage)
+            ToolPage.DOC_TERMS -> LegalScreen("TERMS.md", back)
+            ToolPage.DOC_PRIVACY -> LegalScreen("PRIVACY.md", back)
+            ToolPage.DOC_LICENSES -> LegalScreen("LICENSES.md", back)
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize().statusBarsPadding(),
                 contentPadding = ScreenPadding,
@@ -197,57 +214,64 @@ fun Arrow() {
 private fun LazyListScope.hub(onPage: (ToolPage) -> Unit) {
     item { LargeTitle("Tools", "Everything else, in one place") }
     item {
+        SectionLabel("Security")
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.VerifiedUser, IOS.Green, "Security Checkup", "Your phone's safety score and fixes", onClick = { onPage(ToolPage.SECURITY) }) { Arrow() }
+            SettingRow(Icons.Rounded.Link, IOS.Red, "Link Checker", "Spot scam and phishing links before you tap", onClick = { onPage(ToolPage.LINK) }) { Arrow() }
+            SettingRow(Icons.Rounded.PrivacyTip, IOS.Orange, "Privacy Check", "Which apps can use your camera, mic, location", onClick = { onPage(ToolPage.PRIVACY) }) { Arrow() }
+        }
+    }
+    item {
+        SectionLabel("Everyday")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.SportsEsports, IOS.Pink, "Game Booster", "Boost and launch games in one tap", onClick = { onPage(ToolPage.GAMES) }) { Arrow() }
+            SettingRow(Icons.Rounded.HourglassBottom, IOS.Indigo, "Screen Time", "How long you spend in each app", onClick = { onPage(ToolPage.SCREEN_TIME) }) { Arrow() }
+            SettingRow(Icons.Rounded.QrCodeScanner, IOS.Blue, "QR Scanner & Maker", "Scan any code or make your own", onClick = { onPage(ToolPage.QR) }) { Arrow() }
+            SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Storage Cleaner", "Junk, big files, old APKs", onClick = { onPage(ToolPage.CLEANER) }) { Arrow() }
+            SettingRow(Icons.Rounded.NetworkCheck, IOS.Teal, "Speed Test", "Ping, download, upload", onClick = { onPage(ToolPage.NET_TEST) }) { Arrow() }
             SettingRow(Icons.Rounded.Keyboard, IOS.Blue, "iPhone Keyboard", "iOS-style keyboard for your whole phone", onClick = { onPage(ToolPage.KEYBOARD) }) { Arrow() }
             SettingRow(Icons.Rounded.TextFields, IOS.Purple, "Text & Font Changer", "Fancy fonts, system text size", onClick = { onPage(ToolPage.TEXT) }) { Arrow() }
-            SettingRow(Icons.Rounded.Palette, IOS.Pink, "Appearance", "Dark / light mode and app font", onClick = { onPage(ToolPage.APPEARANCE) }) { Arrow() }
         }
     }
     item {
         val state by Shell.state.collectAsState()
         SectionLabel("Shizuku power tools")
         GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
-            SettingRow(Icons.Rounded.Build, IOS.Orange, "Shizuku Toolbox", "Ad blocker, toggles, reboot menu, density, APK installer", onClick = { onPage(ToolPage.TOOLBOX) }) { Arrow() }
+            SettingRow(Icons.Rounded.Build, IOS.Orange, "Shizuku Toolbox", "Toggles, DNS, density, reboot menu and more", onClick = { onPage(ToolPage.TOOLBOX) }) { Arrow() }
             SettingRow(Icons.Rounded.Apps, IOS.Blue, "App Manager", "Freeze, debloat, force stop, block background", onClick = { onPage(ToolPage.APPS) }) { Arrow() }
             SettingRow(Icons.Rounded.Terminal, IOS.Green, "Terminal", "Run any ADB shell command", onClick = { onPage(ToolPage.TERMINAL) }) { Arrow() }
-            if (state != Shell.State.READY) {
-                Text("These need Shizuku. Set it up below.", color = LocalGlass.current.subtext, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp))
-            }
-        }
-    }
-    item {
-        SectionLabel("Device tools")
-        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
-            SettingRow(Icons.Rounded.PhoneAndroid, IOS.Indigo, "Device Info", "Specs, battery health, storage", onClick = { onPage(ToolPage.DEVICE_INFO) }) { Arrow() }
-            SettingRow(Icons.Rounded.PrivacyTip, IOS.Red, "Privacy Check", "Which apps can use your camera, mic, location", onClick = { onPage(ToolPage.PRIVACY) }) { Arrow() }
-            SettingRow(Icons.Rounded.CleaningServices, IOS.Green, "Storage Cleaner", "Junk, big files, old APKs", onClick = { onPage(ToolPage.CLEANER) }) { Arrow() }
-            SettingRow(Icons.Rounded.NetworkCheck, IOS.Teal, "Network & Speed Test", "Ping, download, upload", onClick = { onPage(ToolPage.NET_TEST) }) { Arrow() }
-            SettingRow(Icons.Rounded.Sensors, IOS.Pink, "Hardware Test", "Screen, touch, vibration, flashlight, sensors", onClick = { onPage(ToolPage.HW_TEST) }) { Arrow() }
-            SettingRow(Icons.Rounded.Handyman, IOS.Purple, "Utilities", "Passwords, file virus check, Quick Settings tiles", onClick = { onPage(ToolPage.UTILITIES) }) { Arrow() }
-        }
-    }
-    item {
-        val state by Shell.state.collectAsState()
-        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
             SettingRow(
                 Icons.Rounded.Usb, if (state == Shell.State.READY) IOS.Green else IOS.Orange,
-                "Shizuku & Wireless Debugging",
-                if (state == Shell.State.READY) "Connected" else "Unlocks FPS, boost and system tweaks",
+                "Shizuku setup",
+                if (state == Shell.State.READY) "Connected" else "Not connected · tap to set up",
                 onClick = { onPage(ToolPage.SHIZUKU) },
             ) { Arrow() }
         }
     }
     item {
+        SectionLabel("Device")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            SettingRow(Icons.Rounded.PhoneAndroid, IOS.Indigo, "Device Info", "Specs, battery health, storage", onClick = { onPage(ToolPage.DEVICE_INFO) }) { Arrow() }
+            SettingRow(Icons.Rounded.Sensors, IOS.Pink, "Hardware Test", "Screen, touch, vibration, flashlight, level", onClick = { onPage(ToolPage.HW_TEST) }) { Arrow() }
+            SettingRow(Icons.Rounded.Handyman, IOS.Purple, "Utilities", "Passwords, file check, Quick Settings tiles", onClick = { onPage(ToolPage.UTILITIES) }) { Arrow() }
+            SettingRow(Icons.Rounded.Palette, IOS.Pink, "Appearance", "Black, liquid or light theme and app font", onClick = { onPage(ToolPage.APPEARANCE) }) { Arrow() }
+        }
+    }
+    item {
         val g = LocalGlass.current
-        GlassCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        SectionLabel("About")
+        GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
                 IconBadge(Icons.Rounded.Info, IOS.Indigo)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(14.dp))
                 Column {
                     Text("Baryals Invention", color = g.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Version ${BuildConfig.VERSION_NAME}", color = g.subtext, fontSize = 13.sp)
+                    Text("Version ${BuildConfig.VERSION_NAME}${if (BuildConfig.PLAY) " · Play" else ""}", color = g.subtext, fontSize = 13.sp)
                 }
             }
+            SettingRow(Icons.Rounded.Description, IOS.Blue, "Terms of Service", null, onClick = { onPage(ToolPage.DOC_TERMS) }) { Arrow() }
+            SettingRow(Icons.Rounded.Lock, IOS.Green, "Privacy Policy", null, onClick = { onPage(ToolPage.DOC_PRIVACY) }) { Arrow() }
+            SettingRow(Icons.Rounded.Code, IOS.Orange, "Open-source licenses", null, onClick = { onPage(ToolPage.DOC_LICENSES) }) { Arrow() }
         }
     }
 }
@@ -558,7 +582,8 @@ private fun LazyListScope.appearancePage(onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(Icons.Rounded.DarkMode, IOS.Indigo)
                 Spacer(Modifier.width(12.dp))
-                Segmented(listOf("System", "Dark", "Light"), mode, { Prefs.themeMode.value = it })
+                val modes = listOf(3, 1, 2, 0)
+                Segmented(listOf("Black", "Liquid", "Light", "Auto"), modes.indexOf(mode).coerceAtLeast(0), { Prefs.themeMode.value = modes[it] })
             }
         }
     }

@@ -1,0 +1,6 @@
+# Baryals Invention blocked domains (phishing / scam / malware sites)
+# One domain per line, without https://. Subdomains are matched too.
+# Lines starting with # are ignored. Only add domains you've confirmed are malicious.
+#
+# Google's harmless Safe Browsing test site, so you can see a "Dangerous" result:
+testsafebrowsing.appspot.com

@@ -108,6 +108,22 @@ object Scanner {
         )
     }
 
+    /** Checks one installed app (used by Install Guard and App Manager). */
+    fun scanOneApp(context: Context, pkg: String): Finding? {
+        val pm = context.packageManager
+        val ai = try { pm.getApplicationInfo(pkg, 0) } catch (_: Exception) { return null }
+        val isSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 && (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+        if (isSystem || pkg == context.packageName || pkg in Prefs.trustedApps.value) return null
+        val label = try { ai.loadLabel(pm).toString() } catch (_: Exception) { pkg }
+        return checkApp(context, pm, pkg, label, ai)
+    }
+
+    /** Checks one file (used by Install Guard). */
+    fun scanOneFile(context: Context, f: File): Finding? = checkFile(context, context.packageManager, f)
+
+    /** True when the app came from Google Play or another known store. */
+    fun isFromStore(pm: PackageManager, pkg: String): Boolean = installerOf(pm, pkg)?.let { it in TRUSTED_STORES } == true
+
     @Suppress("DEPRECATION")
     private fun installerOf(pm: PackageManager, pkg: String): String? = try {
         if (Build.VERSION.SDK_INT >= 30) pm.getInstallSourceInfo(pkg).installingPackageName

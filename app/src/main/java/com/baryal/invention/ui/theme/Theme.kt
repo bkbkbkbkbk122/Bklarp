@@ -48,6 +48,10 @@ data class GlassColors(
     val subtext: Color,
     val chip: Color,
     val blobs: List<Color>,
+    val barTop: Color,
+    val barBottom: Color,
+    /** Flat = clean black look: no colour glows, neutral highlights. */
+    val flat: Boolean = false,
 )
 
 private val DarkGlass = GlassColors(
@@ -61,6 +65,24 @@ private val DarkGlass = GlassColors(
     subtext = Color.White.copy(alpha = 0.62f),
     chip = Color.White.copy(alpha = 0.12f),
     blobs = listOf(Color(0xFF5B5BFF), Color(0xFFA23BFF), Color(0xFF00C2B8), Color(0xFFFF4D8D)),
+    barTop = Color(0xE6202030),
+    barBottom = Color(0xF0101018),
+)
+
+private val BlackGlass = GlassColors(
+    dark = true,
+    base = Color.Black,
+    fillTop = Color(0xFF121214),
+    fillBottom = Color(0xFF0B0B0C),
+    strokeHi = Color.White.copy(alpha = 0.12f),
+    strokeLo = Color.White.copy(alpha = 0.05f),
+    text = Color.White,
+    subtext = Color.White.copy(alpha = 0.55f),
+    chip = Color.White.copy(alpha = 0.08f),
+    blobs = emptyList(),
+    barTop = Color(0xF2101012),
+    barBottom = Color(0xFA050506),
+    flat = true,
 )
 
 private val LightGlass = GlassColors(
@@ -74,6 +96,8 @@ private val LightGlass = GlassColors(
     subtext = Color(0xFF0B0B14).copy(alpha = 0.58f),
     chip = Color.Black.copy(alpha = 0.06f),
     blobs = listOf(Color(0xFF8FA2FF), Color(0xFFD7A6FF), Color(0xFF7FE8DF), Color(0xFFFFB3CF)),
+    barTop = Color(0xF2FFFFFF),
+    barBottom = Color(0xE6F2F4FA),
 )
 
 val LocalGlass = staticCompositionLocalOf { DarkGlass }
@@ -100,14 +124,17 @@ private fun Typography.withFamily(f: FontFamily) = Typography(
 fun BaryalTheme(content: @Composable () -> Unit) {
     val mode by Prefs.themeMode.flow.collectAsState()
     val fontIndex by Prefs.appFont.flow.collectAsState()
-    val dark = when (mode) {
-        1 -> true
-        2 -> false
-        else -> isSystemInDarkTheme()
+    val systemDark = isSystemInDarkTheme()
+    // 3 = Black (default), 1 = Liquid, 2 = Light, 0 = follow system (Black / Light)
+    val glass = when (mode) {
+        1 -> DarkGlass
+        2 -> LightGlass
+        3 -> BlackGlass
+        else -> if (systemDark) BlackGlass else LightGlass
     }
-    val glass = if (dark) DarkGlass else LightGlass
+    val dark = glass.dark
     val scheme = if (dark) {
-        darkColorScheme(primary = IOS.Blue, secondary = IOS.Purple, tertiary = IOS.Teal, background = glass.base, surface = Color(0xFF16161F), onSurface = Color.White, onBackground = Color.White)
+        darkColorScheme(primary = IOS.Blue, secondary = IOS.Purple, tertiary = IOS.Teal, background = glass.base, surface = if (glass.flat) Color(0xFF141416) else Color(0xFF16161F), onSurface = Color.White, onBackground = Color.White)
     } else {
         lightColorScheme(primary = IOS.Blue, secondary = IOS.Purple, tertiary = IOS.Teal, background = glass.base, surface = Color.White, onSurface = glass.text, onBackground = glass.text)
     }

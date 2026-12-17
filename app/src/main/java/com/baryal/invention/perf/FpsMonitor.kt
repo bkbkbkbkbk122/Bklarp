@@ -2,6 +2,7 @@ package com.baryal.invention.perf
 
 import android.os.SystemClock
 import com.baryal.invention.core.Shell
+import com.baryal.invention.core.ShellCmd
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,25 +14,33 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Real whole-screen FPS, read from SurfaceFlinger's frame counter through Shizuku.
- * Works in games and every other app, because it counts frames the screen actually shows.
+ * Real FPS through Shizuku, with several methods so it works on more phones:
+ *  1. LAYER: frame timestamps of the app in front (`dumpsys SurfaceFlinger --latency`). Most accurate for games.
+ *  2. COUNTER: SurfaceFlinger's global frame counter (`service call SurfaceFlinger 1013`).
+ *  3. TIMESTATS: SurfaceFlinger's per-layer stats on newer Android versions.
+ * It tries them in order and keeps whichever works on this phone.
  */
 object FpsMonitor {
+    enum class Method(val label: String) { NONE("—"), LAYER("App frames"), COUNTER("Screen frames"), GFX("App render stats") }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var users = 0
 
     private val _fps = MutableStateFlow<Float?>(null)
     val fps: StateFlow<Float?> = _fps
-
     private val _history = MutableStateFlow<List<Float>>(emptyList())
     val history: StateFlow<List<Float>> = _history
-
-    /** null = unknown yet, false = this phone blocks the frame counter */
+    /** null = unknown yet, false = nothing works on this phone */
     private val _supported = MutableStateFlow<Boolean?>(null)
     val supported: StateFlow<Boolean?> = _supported
+    private val _method = MutableStateFlow(Method.NONE)
+    val method: StateFlow<Method> = _method
+    private val _app = MutableStateFlow<String?>(null)
+    val app: StateFlow<String?> = _app
 
     private val counterRegex = Regex("""Parcel\(\s*([0-9a-fA-F]+)""")
+    private val pkgRegex = Regex("""(?:mCurrentFocus|mFocusedApp|mFocusedWindow|topResumedActivity|mResumedActivity)[^\n]*?\s([a-zA-Z][\w.]+)/""")
 
     @Synchronized
     fun acquire() {
@@ -49,40 +58,138 @@ object FpsMonitor {
         }
     }
 
+    // ---------------------------------------------------------------- helpers
+    fun focusedPackage(): String? {
+        val out = Shell.execBlocking("dumpsys window displays 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' ; dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -3")
+            ?: return null
+        return pkgRegex.findAll(out).map { it.groupValues[1] }.firstOrNull { it != "com.android.systemui" }
+    }
+
+    private var layerCachePkg: String? = null
+    private var layerCacheTime = 0L
+    private var layerCache: List<String> = emptyList()
+
+    private fun layersFor(pkg: String): List<String> {
+        val now = SystemClock.elapsedRealtime()
+        if (pkg == layerCachePkg && now - layerCacheTime < 5000) return layerCache
+        val out = Shell.execBlocking("dumpsys SurfaceFlinger --list") ?: return emptyList()
+        val all = out.lines().map { it.trim() }.filter { it.contains(pkg) && !it.contains("Background for") }
+        // SurfaceView layers carry game frames; BLAST layers carry the real buffers on Android 12+
+        val ranked = all.sortedByDescending { n ->
+            (if (n.startsWith("SurfaceView")) 4 else 0) + (if (n.contains("BLAST")) 2 else 0) + (if (n.contains("/")) 1 else 0)
+        }
+        layerCachePkg = pkg
+        layerCacheTime = now
+        layerCache = ranked.take(4)
+        return layerCache
+    }
+
+    /** FPS from presented-frame timestamps of one layer over the last second. */
+    private fun layerFps(layer: String): Float? {
+        val out = Shell.execBlocking("dumpsys SurfaceFlinger --latency ${ShellCmd.q(layer)}") ?: return null
+        val nowNs = System.nanoTime()
+        val stamps = out.lines().drop(1).mapNotNull { line ->
+            val parts = line.trim().split(Regex("\\s+"))
+            if (parts.size < 3) null else parts[1].toLongOrNull()
+        }.filter { it in 1 until Long.MAX_VALUE }
+        if (stamps.size < 2) return null
+        val latest = stamps.max()
+        // Not drawn for 1.5s: the app is idle (static screen)
+        if (nowNs - latest > 1_500_000_000L) return 0f
+        val windowStart = latest - 1_000_000_000L
+        val inWindow = stamps.filter { it > windowStart }
+        return inWindow.size.toFloat()
+    }
+
     private fun readCounter(): Long? {
         val out = Shell.execBlocking("service call SurfaceFlinger 1013") ?: return null
         return counterRegex.find(out)?.groupValues?.get(1)?.toLongOrNull(16)
     }
 
+    // ---------------------------------------------------------------- loop
     private suspend fun CoroutineScope.loop() {
         var prevCount: Long? = null
         var prevTime = 0L
+        var pkgCheck = 0L
+        var pkg: String? = null
+        var layerFails = 0
         while (isActive) {
             if (!Shell.isReady) {
                 _fps.value = null
+                _method.value = Method.NONE
                 prevCount = null
                 delay(1000)
                 continue
             }
-            val count = readCounter()
             val now = SystemClock.elapsedRealtime()
-            if (count == null) {
-                _supported.value = false
-                _fps.value = null
-                prevCount = null
-                delay(2000)
-                continue
+            if (now - pkgCheck > 3000) {
+                pkg = focusedPackage()
+                _app.value = pkg
+                pkgCheck = now
             }
-            _supported.value = true
-            val prev = prevCount
-            if (prev != null && now > prevTime && count >= prev) {
-                val f = ((count - prev) * 1000f / (now - prevTime)).coerceIn(0f, 240f)
+
+            var value: Float? = null
+            // 1) per-app layer timestamps
+            val p = pkg
+            if (p != null && layerFails < 6) {
+                for (layer in layersFor(p)) {
+                    val f = layerFps(layer)
+                    if (f != null && f > 0f) { value = f; break }
+                    if (f == 0f && value == null) value = 0f
+                }
+                if (value == null) layerFails++ else { layerFails = 0; _method.value = Method.LAYER }
+            }
+            // 2) global frame counter
+            if (value == null || value == 0f) {
+                val count = readCounter()
+                val t = SystemClock.elapsedRealtime()
+                if (count != null) {
+                    val prev = prevCount
+                    if (prev != null && t > prevTime && count >= prev) {
+                        val f = (count - prev) * 1000f / (t - prevTime)
+                        if (value == null || f > 0f) { value = f; _method.value = Method.COUNTER }
+                    }
+                    prevCount = count
+                    prevTime = t
+                } else {
+                    prevCount = null
+                }
+            }
+            if (layerFails >= 6 && now % 30_000 < 1100) layerFails = 0 // retry the layer method now and then
+
+            if (value != null) {
+                val f = value.coerceIn(0f, 240f)
+                _supported.value = true
                 _fps.value = f
                 _history.value = (_history.value + f).takeLast(60)
+            } else if (prevCount == null) {
+                _supported.value = false
+                _fps.value = null
             }
-            prevCount = count
-            prevTime = now
             delay(1000)
         }
+    }
+
+    /** Text report to help figure out why FPS isn't showing on a phone. */
+    suspend fun diagnostics(): String = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val sb = StringBuilder()
+        sb.appendLine("Shizuku: ${Shell.state.value}")
+        if (!Shell.isReady) return@withContext sb.appendLine("Shizuku isn't connected, so FPS can't be read.").toString()
+        sb.appendLine("Shell user: ${Shell.execBlocking("id")?.trim()}")
+        sb.appendLine("Android: " + (Shell.execBlocking("getprop ro.build.version.release")?.trim() ?: "?") +
+            " · " + (Shell.execBlocking("getprop ro.product.model")?.trim() ?: "?"))
+        val p = focusedPackage()
+        sb.appendLine("App in front: ${p ?: "not found"}")
+        if (p != null) {
+            val layers = layersFor(p)
+            sb.appendLine("Layers found: ${layers.size}")
+            layers.forEach { l -> sb.appendLine("  $l → ${layerFps(l)?.let { "%.0f fps".format(it) } ?: "no data"}") }
+        }
+        val c1 = readCounter()
+        Thread.sleep(500)
+        val c2 = readCounter()
+        sb.appendLine("Frame counter: ${if (c1 != null && c2 != null) "${(c2 - c1) * 2} fps" else "blocked on this phone"}")
+        sb.appendLine("Method in use: ${_method.value.label}")
+        sb.toString()
     }
 }

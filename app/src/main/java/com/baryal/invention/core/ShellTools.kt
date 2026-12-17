@@ -1,5 +1,7 @@
 package com.baryal.invention.core
 
+import com.baryal.invention.BuildConfig
+
 /** Helpers + definitions for the Shizuku Toolbox. */
 object ShellCmd {
     /** Safely single-quotes a value for the shell. */
@@ -40,13 +42,23 @@ object ShellToggles {
     }
 
     val all: List<ShellToggle> = listOf(
-        ShellToggle(
-            "adblock", "Ad blocker", "Blocks ads & trackers in every app (AdGuard Private DNS)",
-            "settings get global private_dns_mode; settings get global private_dns_specifier",
-            { it.contains("hostname") && it.contains("adguard") },
-            "settings put global private_dns_specifier dns.adguard-dns.com; settings put global private_dns_mode hostname",
-            "settings put global private_dns_mode opportunistic",
-        ),
+        if (BuildConfig.PLAY) {
+            ShellToggle(
+                "adblock", "Safe DNS", "Blocks known malware & phishing sites in every app (Quad9 Private DNS)",
+                "settings get global private_dns_mode; settings get global private_dns_specifier",
+                { it.contains("hostname") && it.contains("quad9") },
+                "settings put global private_dns_specifier dns.quad9.net; settings put global private_dns_mode hostname",
+                "settings put global private_dns_mode opportunistic",
+            )
+        } else {
+            ShellToggle(
+                "adblock", "Ad blocker", "Blocks ads & trackers in every app (AdGuard Private DNS)",
+                "settings get global private_dns_mode; settings get global private_dns_specifier",
+                { it.contains("hostname") && it.contains("adguard") },
+                "settings put global private_dns_specifier dns.adguard-dns.com; settings put global private_dns_mode hostname",
+                "settings put global private_dns_mode opportunistic",
+            )
+        },
         ShellToggle(
             "wifi", "Wi-Fi", "Turn Wi-Fi on or off",
             "settings get global wifi_on", { it.trim() == "1" || it.trim() == "2" },

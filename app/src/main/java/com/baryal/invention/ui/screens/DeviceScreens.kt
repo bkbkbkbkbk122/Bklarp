@@ -124,6 +124,15 @@ private fun uptime(ms: Long): String {
 // =============================================================== DEVICE INFO
 private data class InfoSection(val title: String, val icon: ImageVector, val color: Color, val rows: List<Pair<String, String>>)
 
+/** Factory battery size, read from Android's power profile. */
+private fun designCapacity(ctx: Context): Int = try {
+    val cls = Class.forName("com.android.internal.os.PowerProfile")
+    val profile = cls.getConstructor(Context::class.java).newInstance(ctx)
+    (cls.getMethod("getBatteryCapacity").invoke(profile) as Double).toInt()
+} catch (_: Throwable) {
+    0
+}
+
 private fun collectInfo(ctx: Context): List<InfoSection> {
     val am = ctx.getSystemService(ActivityManager::class.java)
     val mi = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
@@ -186,6 +195,13 @@ private fun collectInfo(ctx: Context): List<InfoSection> {
             add("Voltage" to String.format(Locale.US, "%.2f V", volt))
             add("Technology" to tech)
             if (chargeUah > 0) add("Charge now" to "${chargeUah / 1000} mAh")
+            val level = (battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) ?: 0) * 100 / (battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100).coerceAtLeast(1)
+            val design = designCapacity(ctx)
+            if (chargeUah > 0 && level >= 15) {
+                val est = chargeUah / 10 / level // µAh → mAh, scaled to 100%
+                add("Real capacity" to "~$est mAh (estimate)")
+                if (design > 0) add("Battery health" to "~${(est * 100 / design).coerceAtMost(100)}% of $design mAh")
+            } else if (design > 0) add("Design capacity" to "$design mAh")
         }),
     )
 }
@@ -418,6 +434,7 @@ fun CleanerScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val resume = rememberResumeTick()
     val hasFiles = remember(resume) { Perms.hasAllFiles(ctx) }
+    val requestFiles = rememberAllFilesRequester()
     val state by Shell.state.collectAsState()
     var groups by remember { mutableStateOf<List<JunkGroup>?>(null) }
     var scanning by remember { mutableStateOf(false) }
@@ -481,7 +498,7 @@ fun CleanerScreen(onBack: () -> Unit) {
                 GlassCard(Modifier.fillMaxWidth(), tint = IOS.Orange, contentPadding = 14.dp) {
                     SettingRow(Icons.Rounded.Folder, IOS.Orange, "Allow file access", "Needed to find junk files") {}
                     Spacer(Modifier.height(8.dp))
-                    GlassButton("Allow", color = IOS.Orange, modifier = Modifier.fillMaxWidth()) { (ctx as? Activity)?.let { Perms.requestAllFiles(it) } }
+                    GlassButton("Allow", color = IOS.Orange, modifier = Modifier.fillMaxWidth()) { requestFiles() }
                 }
             }
         }

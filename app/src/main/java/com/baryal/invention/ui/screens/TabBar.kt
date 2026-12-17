@@ -70,8 +70,7 @@ fun FloatingTabBar(selected: Int, onSelect: (Int) -> Unit) {
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    if (g.dark) listOf(Color(0xE6202030), Color(0xF0101018))
-                    else listOf(Color(0xF2FFFFFF), Color(0xE6F2F4FA))
+                    listOf(g.barTop, g.barBottom)
                 )
             )
             .border(1.dp, Brush.verticalGradient(listOf(g.strokeHi, g.strokeLo)), shape)
@@ -88,10 +87,11 @@ fun FloatingTabBar(selected: Int, onSelect: (Int) -> Unit) {
                     .clip(RoundedCornerShape(28.dp))
                     .background(
                         Brush.verticalGradient(
-                            listOf(IOS.Blue.copy(alpha = if (g.dark) 0.38f else 0.20f), IOS.Purple.copy(alpha = if (g.dark) 0.22f else 0.12f))
+                            if (g.flat) listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.07f))
+                            else listOf(IOS.Blue.copy(alpha = if (g.dark) 0.38f else 0.20f), IOS.Purple.copy(alpha = if (g.dark) 0.22f else 0.12f))
                         )
                     )
-                    .border(1.dp, Color.White.copy(alpha = if (g.dark) 0.25f else 0.7f), RoundedCornerShape(28.dp))
+                    .border(1.dp, Color.White.copy(alpha = if (g.flat) 0.10f else if (g.dark) 0.25f else 0.7f), RoundedCornerShape(28.dp))
             )
             Row(Modifier.fillMaxWidth().fillMaxHeight(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 tabItems.forEachIndexed { i, item ->

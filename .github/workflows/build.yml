@@ -37,21 +37,25 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace \
-            -PversionCode=${{ github.run_number }} \
-            -PsignatureUrl=https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/signatures/
+          ARGS="-PversionCode=${{ github.run_number }} -PsignatureUrl=https://raw.githubusercontent.com/${{ github.repository }}/${{ github.ref_name }}/signatures/"
+          ./gradlew assembleGithubRelease --stacktrace $ARGS
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/BaryalsInvention.apk
+          cp app/build/outputs/apk/github/release/app-github-release.apk out/BaryalsInvention.apk
+          # Google Play bundle: only when a real upload key is configured (Play rejects debug-signed bundles)
+          if [ -n "$KEYSTORE_FILE" ]; then
+            ./gradlew bundlePlayRelease --stacktrace $ARGS
+            cp app/build/outputs/bundle/playRelease/app-play-release.aab out/BaryalsInvention-play.aab
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BaryalsInvention-apk
-          path: out/BaryalsInvention.apk
+          name: BaryalsInvention
+          path: out/*
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Baryals Invention v1.0.${{ github.run_number }}
-          files: out/BaryalsInvention.apk
+          files: out/*
           make_latest: true

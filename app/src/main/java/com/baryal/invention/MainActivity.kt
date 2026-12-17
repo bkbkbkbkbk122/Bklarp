@@ -25,6 +25,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import android.content.Intent
+import com.baryal.invention.core.Prefs
+import com.baryal.invention.ui.screens.TERMS_VERSION
+import com.baryal.invention.ui.screens.WelcomeScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.baryal.invention.core.Notifications
@@ -43,8 +50,26 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleShare(intent)
         setContent {
-            BaryalTheme { AppRoot() }
+            BaryalTheme {
+                var accepted by remember { mutableStateOf(Prefs.acceptedTerms.value >= TERMS_VERSION) }
+                if (accepted) AppRoot()
+                else LiquidBackground { WelcomeScreen { accepted = true } }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    /** Links shared to the app open in Link Checker. */
+    private fun handleShare(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+            Inbox.sharedLink.value = Regex("https?://\\S+").find(text)?.value ?: text.trim()
         }
     }
 
@@ -52,6 +77,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         Shell.refresh()
     }
+}
+
+/** Things handed to the app from outside (shared links). */
+object Inbox {
+    val sharedLink = MutableStateFlow<String?>(null)
 }
 
 object Tabs {
@@ -82,6 +112,10 @@ fun AppRoot() {
     val openTool: (ToolPage) -> Unit = { p ->
         toolPage = p.name
         tab = Tabs.TOOLS
+    }
+    val shared by Inbox.sharedLink.collectAsState()
+    LaunchedEffect(shared) {
+        if (shared != null) openTool(ToolPage.LINK)
     }
 
     LiquidBackground {

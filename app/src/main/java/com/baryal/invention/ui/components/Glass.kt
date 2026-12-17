@@ -72,7 +72,7 @@ fun LiquidBackground(modifier: Modifier = Modifier, content: @Composable BoxScop
         label = "phase",
     )
     Box(modifier.fillMaxSize().background(g.base)) {
-        Canvas(Modifier.fillMaxSize()) {
+        if (g.blobs.size >= 4) Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             val spots = listOf(

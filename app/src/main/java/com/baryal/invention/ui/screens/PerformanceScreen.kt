@@ -71,6 +71,9 @@ fun PerformanceScreen(onTool: (ToolPage) -> Unit) {
     val fps by FpsMonitor.fps.collectAsState()
     val history by FpsMonitor.history.collectAsState()
     val supported by FpsMonitor.supported.collectAsState()
+    val method by FpsMonitor.method.collectAsState()
+    val frontApp by FpsMonitor.app.collectAsState()
+    var diag by remember { mutableStateOf<String?>(null) }
     val overlayOn by FpsOverlayService.running.collectAsState()
     var stats by remember { mutableStateOf(Stats()) }
     val ready = shell == Shell.State.READY
@@ -108,7 +111,7 @@ fun PerformanceScreen(onTool: (ToolPage) -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.padding8()) {
                         Text("FPS", color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("screen · max ${stats.maxRefreshHz.roundToInt()} Hz", color = g.subtext, fontSize = 12.sp)
+                        Text("${if (method == FpsMonitor.Method.NONE) "screen" else method.label} · max ${stats.maxRefreshHz.roundToInt()} Hz", color = g.subtext, fontSize = 12.sp)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -121,7 +124,16 @@ fun PerformanceScreen(onTool: (ToolPage) -> Unit) {
                         GlassButton("Set up Shizuku", icon = Icons.Rounded.Usb) { onTool(ToolPage.SHIZUKU) }
                     }
                     supported == false -> Text("Your phone blocks the frame counter, so FPS can't be read on this device.", color = g.subtext, fontSize = 13.sp)
-                    else -> Text("Counts frames your screen really shows, in any app or game. Static screens read low; that's normal.", color = g.subtext, fontSize = 13.sp, lineHeight = 17.sp)
+                    else -> Text(
+                        (frontApp?.let { "Reading: $it. " } ?: "") + "Counts frames really shown, in any app or game. A still screen reads 0; that's normal.",
+                        color = g.subtext, fontSize = 13.sp, lineHeight = 17.sp,
+                    )
+                }
+                if (ready) {
+                    Spacer(Modifier.height(10.dp))
+                    GlassButton("FPS not right? Run a check", filled = false) {
+                        scope.launch { diag = FpsMonitor.diagnostics() }
+                    }
                 }
             }
         }
@@ -169,6 +181,28 @@ fun PerformanceScreen(onTool: (ToolPage) -> Unit) {
                         }
                     }
                 }
+            }
+        }
+
+        // ---- Battery alerts ----
+        item {
+            val chargeOn by com.baryal.invention.core.Prefs.chargeAlert.flow.collectAsState()
+            val limit by com.baryal.invention.core.Prefs.chargeLimit.flow.collectAsState()
+            val heatOn by com.baryal.invention.core.Prefs.heatAlert.flow.collectAsState()
+            SectionLabel("Battery alerts")
+            GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                SettingRow(Icons.Rounded.BatteryChargingFull, IOS.Green, "Charge limit alert", "Reminds you to unplug at $limit% to slow battery wear") {
+                    IosSwitch(chargeOn, { com.baryal.invention.core.Prefs.chargeAlert.value = it })
+                }
+                if (chargeOn) {
+                    val limits = listOf(80, 85, 90, 95)
+                    Segmented(limits.map { "$it%" }, limits.indexOf(limit).coerceAtLeast(0), { com.baryal.invention.core.Prefs.chargeLimit.value = limits[it] })
+                    Spacer(Modifier.height(6.dp))
+                }
+                SettingRow(Icons.Rounded.MonitorHeart, IOS.Red, "Overheat alert", "Warns you when the battery passes 45°C") {
+                    IosSwitch(heatOn, { com.baryal.invention.core.Prefs.heatAlert.value = it })
+                }
+                Text("Checked about every 15 minutes.", color = g.subtext, fontSize = 12.sp)
             }
         }
 
@@ -228,6 +262,7 @@ fun PerformanceScreen(onTool: (ToolPage) -> Unit) {
             }
         }
     }
+    diag?.let { com.baryal.invention.ui.components.OutputDialog("FPS check", it) { diag = null } }
 }
 
 @Composable

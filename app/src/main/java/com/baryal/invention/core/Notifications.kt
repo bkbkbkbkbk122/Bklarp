@@ -37,6 +37,22 @@ object Notifications {
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+    fun postAlert(context: Context, id: Int, title: String, text: String) {
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, CH_SCAN)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(context).notify(id, n)
+        } catch (_: SecurityException) {
+        }
+    }
+
     fun postScanResult(context: Context, title: String, text: String) {
         if (!canPost(context)) return
         val n = NotificationCompat.Builder(context, CH_SCAN)

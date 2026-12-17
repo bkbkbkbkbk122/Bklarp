@@ -15,8 +15,25 @@ object Prefs {
         }
     }
 
-    /** 0 = follow system, 1 = dark, 2 = light */
-    val themeMode = IntPref("theme_mode", 1)
+    /** 3 = black (default), 1 = liquid, 2 = light, 0 = follow system */
+    val themeMode = IntPref("theme_v2", 3)
+
+    /** Version of the Terms/Privacy the user accepted (0 = not yet). */
+    val acceptedTerms = IntPref("accepted_terms", 0)
+
+    val installGuard = BoolPref("install_guard", true)
+    val guardSeq = IntPref("guard_seq", -1)
+    val guardLastFileCheck = StringPref("guard_last_files", "0")
+    val chargeAlert = BoolPref("charge_alert", false)
+    val chargeLimit = IntPref("charge_limit", 80)
+    val chargeNotified = BoolPref("charge_notified", false)
+    val heatAlert = BoolPref("heat_alert", true)
+
+    val gameClear = BoolPref("game_clear", true)
+    val gameDnd = BoolPref("game_dnd", false)
+    val gameHz = BoolPref("game_hz", true)
+    val gameOverlay = BoolPref("game_overlay", false)
+    val gamePerf = BoolPref("game_perf", true)
     /** index into AppFonts */
     val appFont = IntPref("app_font", 0)
 

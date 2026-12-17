@@ -1,4 +1,4 @@
 <resources>
-    <color name="bg_dark">#FF07070F</color>
+    <color name="bg_dark">#FF000000</color>
     <color name="ic_bg">#FF0B0B1A</color>
 </resources>
